@@ -1,0 +1,35 @@
+# Progress
+
+Deadline: **2026-12-09**.
+
+| Stage | Status | Notes |
+|---|---|---|
+| Requirements and planning | Done | Decisions recorded in `requirements.md` |
+| Backend foundation (project, EF Core, Identity, JWT, errors) | Done | 2026-12-04 |
+| Database: initial migration on local `Sahyog` | Done | Additive only; reviewed script |
+| Reference data (states, districts, categories, admin) | Done | |
+| Accounts API (register, login, profile) | Done | Tested |
+| Listings API (Give Help / Find Help, privacy rules) | Done | Tested |
+| Requests API (full life cycle, quantity rules, disputes) | Done | Tested |
+| Admin API | Done | Tested |
+| Background job (expire / unconfirmed) | Done | Unit tested |
+| API Dockerfile | Written | Not built yet (Docker not installed locally) |
+| Angular frontend | Next | |
+| Frontend Dockerfile + docker-compose | Pending | |
+| Health awareness corner | Optional | Only if time permits |
+| Deployment | Waiting | Needs the user's hosting instructions (free only) |
+
+## Decisions log
+- 2026-12-04: Two roles (Member, Admin); organisations are verified member accounts.
+- 2026-12-04: Giver approves requests; admins monitor and resolve disputes.
+- 2026-12-04: Phone + password login, email optional, no OTP in V1.
+- 2026-12-04: Giver phone visible to logged-in members; requester phone only after approval.
+- 2026-12-04: Two-step handover confirmation; 7 days -> Unconfirmed (admin review), not auto-completed.
+- 2026-12-04: Fixed state/district lists; lat/long columns stored but unused.
+- 2026-12-04: Health corner: admin-written plain-text articles, optional for V1.
+- 2026-12-04: English only in V1, translation-ready frontend.
+- 2026-12-04: Single API project with feature folders (not 4 projects) for simplicity.
+- 2026-12-04: Max 5 pending requests per member (prevents request flooding).
+- 2026-12-04 (user confirmed): keep 14-day Pending expiry; 7-day Unconfirmed rule (never auto-complete); allow late confirmation (recorded in history); closing a listing rejects Pending requests only, approved ones keep their reserved quantity.
+- 2026-12-04 (user confirmed): 7-day JWT; Identity lockout 5 tries / 5 minutes; auth rate limit raised from 20 to 100 per minute per connection.
+- 2026-12-04: No schema changes or migrations without asking the user first.

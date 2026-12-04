@@ -1,0 +1,4 @@
+<Solution>
+  <Project Path="Sahyog.Api.Tests/Sahyog.Api.Tests.csproj" />
+  <Project Path="Sahyog.Api/Sahyog.Api.csproj" />
+</Solution>

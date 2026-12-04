@@ -1,0 +1,40 @@
+# Build output
+bin/
+obj/
+out/
+publish/
+
+# IDE / OS
+.vs/
+.idea/
+*.log
+.vscode/*
+!.vscode/extensions.json
+*.user
+*.suo
+.DS_Store
+Thumbs.db
+
+# Secrets: never commit these
+.env
+.env.*
+!.env.example
+appsettings.*.local.json
+appsettings.Production.json
+secrets.json
+*.pfx
+*.pem
+*.key
+
+# Node / Angular
+node_modules/
+dist/
+.angular/
+coverage/
+
+# Test results
+TestResults/
+*.trx
+
+# Local Claude Code settings
+.claude/settings.local.json

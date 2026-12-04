@@ -1,0 +1,44 @@
+# Testing
+
+## How to run
+```
+dotnet test backend/Sahyog.slnx
+```
+Needs SQL Server at `.\SQLEXPRESS`. The integration tests create and reset a separate database **`Sahyog_Tests`** (never `Sahyog`). To use another server set `SAHYOG_TEST_CONNECTION`.
+
+## Automated tests (backend): 52 passing (2026-12-04)
+
+**Unit tests** (`Sahyog.Api.Tests/Unit`, no database)
+- `ResourceRequestTests`: every request status change, quantity reserve/restore, invalid transitions, 7-day Unconfirmed, late confirmation recorded in history, 14-day Expiry, closing a listing, admin resolve/cancel, `allowedActions` for each role.
+- `PhoneNumberTests`: accepted and rejected phone formats.
+
+**Integration tests** (`Sahyog.Api.Tests/Integration`, real API + SQL Server)
+- Full journey: list -> search -> request -> approve -> handed over -> received, including all privacy rules (anonymous vs member vs giver).
+- Duplicate request (409), too much quantity (400), own item (400), approving more than left (409).
+- Cancel after approval restores quantity and hides the requester's phone again.
+- Max 5 pending requests.
+- Closing a listing rejects pending requests and hides it; approved requests continue, their reserved quantity is not released, and they can still be completed.
+- Dispute -> admin review list -> admin resolves.
+- Authorization: requester cannot approve, strangers cannot see requests, non-admins cannot call admin endpoints, anonymous gets 401.
+- Organisation cannot list until verified; verified badge and address shown.
+- Blocked user cannot log in, old token stops working, listings disappear.
+- Registration validation, duplicate phone in another format, login with different phone format, wrong password.
+
+## Manual checks done
+- 2026-12-04: API started against local `Sahyog`; seeding created 36 states/UTs, 776 districts, 10 categories, admin. Ping, states, districts, categories, admin login and admin summary checked; wrong password -> 400; anonymous admin call -> 401.
+
+## Manual test checklist (run before each deployment)
+1. Register an individual; register an organisation (sees "being checked").
+2. Admin verifies the organisation.
+3. Organisation lists an item; individual finds it by search and by district.
+4. Logged out: listing shows no phone. Logged in: phone + call button.
+5. Individual asks for 2; giver sees request without phone; approves; phones visible; quantity reduced.
+6. Giver "I have given it"; receiver "I have received it"; status Completed; history shows 4 steps.
+7. Repeat with "I did not receive it"; admin resolves.
+8. Wrong inputs show friendly messages; everything usable on a phone screen.
+
+## Known issues / limitations
+- District list is hand-updated from a 2019 public dataset, not checked against the official LGD directory. A few recently created districts (for example in Assam, Gujarat, Delhi) may be missing.
+- Phone numbers are not verified (no OTP in Version 1).
+- Docker image not yet built locally: Docker Desktop is not installed on the development machine.
+- Frontend not started yet.

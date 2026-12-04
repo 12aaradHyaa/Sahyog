@@ -1,0 +1,135 @@
+# Architecture
+
+## Big picture
+
+```
+ Browser (phone or computer)
+   |  Angular app: screens, forms, buttons (Bootstrap 5)
+   |  sends/receives JSON over HTTP(S), with a JWT "entry pass" in the Authorization header
+   v
+ ASP.NET Core Web API (.NET 10)          <- one project: backend/Sahyog.Api
+   |  Controllers  -> receive HTTP requests, validate input
+   |  Services     -> check who may do what, run the use case
+   |  Domain       -> business rules (status changes, quantity)
+   |  EF Core      -> turns C# objects into SQL and back
+   v
+ SQL Server (database "Sahyog")
+```
+
+It is a **modular monolith**: one API project, organised by feature folders. The four classic layers exist as folders instead of separate projects, which keeps it simple to build, run and explain.
+
+## Backend folders (`backend/Sahyog.Api`)
+
+| Folder | What lives there |
+|---|---|
+| `Program.cs` | Startup: registers services (database, Identity, JWT, rate limiting, CORS), runs migrations/seeding, maps endpoints. Read this first. |
+| `Domain/` | Entities and business rules. `ResourceRequest.cs` holds the whole request life cycle; `Resource.cs` reserves/releases quantity; `AppUser.cs` is the account; `PhoneNumber.cs` normalises numbers. |
+| `Features/Auth` | Register, login, my profile, change password. |
+| `Features/Resources` | Give Help / Find Help listings and the contact privacy rules. |
+| `Features/Requests` | Asking for items and every request action (approve, reject, handed over, received, ...). |
+| `Features/Admin` | Admin dashboard API: organisations, users, hidden listings, request review. `AdminDtos.cs` holds its request/response classes. |
+| `Features/Locations` | States, districts and categories for dropdowns; `LocationValidator` checks a district belongs to its state. |
+| `Infrastructure/Data` | `AppDbContext` (tables, indexes), `DataSeeder` (reference data + first admin), migrations, seed JSON. |
+| `Infrastructure/Auth` | `JwtTokenService`: creates login tokens. |
+| `Infrastructure/BackgroundJobs` | Hourly job: expire old pending requests, mark unconfirmed handovers. |
+| `Common/` | `CurrentUser` (who is calling), `ApiExceptionHandler` (friendly errors), paging. |
+
+Each feature follows the same pattern: **Controller -> Service -> Domain/DbContext**.
+
+Example, approving a request:
+1. `RequestsController.Approve` receives `POST /api/requests/5/approve`.
+2. `RequestService.ApproveAsync` loads request 5, checks the caller owns the listing.
+3. `ResourceRequest.Approve` checks the status is Pending, calls `Resource.Reserve(quantity)` (fails if not enough left), records history.
+4. `db.SaveChangesAsync()` writes the changes; SQL Server's rowversion stops a simultaneous double approval.
+5. The updated request (with the buttons the user may press next) is returned as JSON.
+
+## How the API talks to SQL Server (Entity Framework Core)
+
+EF Core is an ORM: we write C# classes and LINQ queries, and EF Core writes the SQL.
+
+- **Entities** (`Domain/*.cs`) are plain C# classes. Each becomes a table: `Resource` -> `Resources`, `ResourceRequest` -> `Requests`.
+- **`AppDbContext`** lists the tables (`DbSet<Resource> Resources`, ...) and configures lengths, indexes and relationships in `OnModelCreating`.
+- **Reading**: a LINQ query is turned into SQL when it runs.
+  ```csharp
+  // C#
+  var listings = await db.Resources.Where(r => r.IsActive && r.DistrictId == 42).ToListAsync();
+  // SQL that EF Core sends (simplified)
+  // SELECT * FROM Resources WHERE IsActive = 1 AND DistrictId = 42
+  ```
+  `.Include(r => r.Owner)` also loads related rows (a JOIN), so `resource.Owner.FullName` is available.
+- **Writing**: change objects in memory, then call `SaveChangesAsync()`. EF Core tracks what changed and sends the INSERT/UPDATE statements in one transaction.
+  ```csharp
+  request.Approve(providerId, now);   // changes request.Status and resource.QuantityAvailable in memory
+  await db.SaveChangesAsync();        // UPDATE Requests ...; UPDATE Resources ...; INSERT RequestStatusHistory ...
+  ```
+- **Migrations** turn changes to the entities into versioned SQL scripts (see `database.md`).
+- The connection string comes from configuration (`ConnectionStrings:Sahyog`).
+
+## How Angular will talk to the API (frontend, next stage)
+
+1. An Angular **service** (e.g. `resource.service.ts`) calls the API with Angular's `HttpClient`:
+   `this.http.get<PagedResult<Resource>>('/api/resources', { params: { districtId: 42 } })`.
+2. An **HTTP interceptor** adds `Authorization: Bearer <token>` to every call after login.
+3. The API answers with JSON; TypeScript interfaces in `models/` describe its shape.
+4. Errors come back as `{ status, title }` (or per-field `errors`); a shared error handler shows `title` to the user.
+5. In development Angular (`localhost:4200`) calls the API on `localhost:5213` (CORS allowed). In Docker both are served from one address and `/api` is forwarded to the API container.
+
+## Feature workflows
+
+**Register / log in**
+`POST /api/auth/register` -> `AuthController.Register` -> `AuthService.RegisterAsync`: normalise phone, reject duplicates, check state/district, create the user with a hashed password (`UserManager.CreateAsync`), add role `Member`, return a JWT. Organisations start as `Pending`.
+
+**Give Help (create a listing)**
+`POST /api/resources` -> `ResourceService.CreateAsync`: `CurrentUser.GetParticipantAsync` (not blocked, organisation verified) -> validate category and location -> `db.Resources.Add` -> `SaveChangesAsync`.
+
+**Find Help (search)**
+`GET /api/resources?search=rice&districtId=42` -> `ResourceService.SearchAsync`: start with active listings of allowed members, add each filter that was given, newest first, one page. `ToDto` removes phone/address for visitors.
+
+**Ask for an item**
+`POST /api/requests` -> `RequestService.CreateAsync`: participant check -> listing exists -> no open request already -> fewer than 5 pending -> `ResourceRequest.Create` (quantity and own-item rules, first history row) -> save.
+
+**Approve / reject / give / receive**
+`POST /api/requests/{id}/approve` (or `reject`, `handed-over`, `received`, `not-received`, `cancel`) -> `RequestService` checks the caller is the giver or requester -> calls the matching `ResourceRequest` method, which checks the current status, changes it, adjusts quantity if needed and adds a history row -> save -> the response includes `allowedActions` for the next buttons.
+
+**Automatic changes**
+`RequestHousekeepingWorker` runs every hour -> `RequestHousekeeping.RunAsync` finds pending requests older than 14 days (-> Expired) and handed-over requests older than 7 days (-> Unconfirmed).
+
+**Admin**
+`/api/admin/*` is protected by `[Authorize(Roles = "Admin")]`. `AdminService` verifies/rejects organisations, blocks users, resets passwords, hides listings; `RequestService.AdminResolveAsync` closes disputes.
+
+## Key files and functions to know
+
+| File | Important parts |
+|---|---|
+| `Program.cs` | Service registration order; `AddIdentityCore` password rules; `AddJwtBearer` token checks; startup seeding |
+| `Domain/ResourceRequest.cs` | `Create`, `Approve`, `Reject`, `MarkHandedOver`, `CancelByRequester`, `CancelByProvider`, `ConfirmReceived`, `ReportNotReceived`, `Resolve`, `TryExpire`, `TryMarkUnconfirmed`, private `EnsureStatus` and `ChangeStatus` |
+| `Domain/Resource.cs` | `Reserve`, `Release` (quantity) |
+| `Domain/AppUser.cs` | `CanParticipate`, `IsAddressPublic`, `DisplayName` |
+| `Domain/PhoneNumber.cs` | `TryNormalize` |
+| `Common/CurrentUser.cs` | `GetAsync`, `GetParticipantAsync`, `CanSeeContactDetailsAsync` |
+| `Common/ApiExceptionHandler.cs` | Maps exceptions to status codes and friendly messages |
+| `Features/Auth/AuthService.cs` | `RegisterAsync`, `LoginAsync` |
+| `Features/Resources/ResourceService.cs` | `SearchAsync`, `CreateAsync`, `CloseListingAsync`, `ToDto` (privacy) |
+| `Features/Requests/RequestService.cs` | `CreateAsync`, `ActAsync`, `ToDto` (privacy), `AllowedActions` |
+| `Features/Admin/AdminService.cs` | `VerifyOrganisationAsync`, `BlockUserAsync`, `ResetPasswordAsync`, `HideResourceAsync` |
+| `Infrastructure/Data/AppDbContext.cs` | Indexes, the unique "one open request" index, `RowVersion` |
+| `Infrastructure/Data/DataSeeder.cs` | Inserts states, districts, categories, roles, first admin |
+| `Infrastructure/Auth/JwtTokenService.cs` | `CreateToken` |
+
+## Authentication flow
+1. `POST /api/auth/login` with phone + password.
+2. `AuthService` normalises the phone, checks the password with ASP.NET Core Identity (hashed, lockout after 5 tries).
+3. `JwtTokenService` creates a signed token (user id, name, roles), valid 7 days.
+4. The frontend stores the token and sends `Authorization: Bearer <token>` on each call.
+5. The API validates the signature. `CurrentUser` then loads the user from the database, so blocking or verifying takes effect immediately even with an old token.
+
+## Errors
+Services throw `BusinessRuleException` (400/409), `NotFoundException` (404) or `ForbiddenException` (403) with friendly messages. `ApiExceptionHandler` converts them into standard JSON "problem details". Unexpected errors are logged and return a generic message. Validation errors from request classes return 400 with per-field messages.
+
+## Frontend (planned, `frontend/`)
+Angular standalone components: `core/` (auth service, HTTP interceptor, guards), `shared/` (big buttons, status badge), `layouts/` (public, member, admin), `features/` (home, find-help, give-help, my-requests, admin, auth). All interface text comes from a translation file so Hindi can be added later.
+
+## Deployment (Docker)
+- `backend/Sahyog.Api/Dockerfile`: builds and runs the API on port 8080.
+- Planned: frontend Dockerfile (Angular build served by a small web server that also forwards `/api` to the API) and `docker-compose.yml` with `web`, `api` and `db` (SQL Server) services. Configuration comes from environment variables (`.env`, never committed).
+- Hosting provider: waiting for the user's instructions (must be free).

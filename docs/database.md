@@ -1,0 +1,61 @@
+# Database
+
+SQL Server, database **`Sahyog`** on `.\SQLEXPRESS` (Windows Authentication) for local development.
+Tables are created by **EF Core migrations** (C# files in `backend/Sahyog.Api/Infrastructure/Data/Migrations`), never by hand.
+
+## Tables
+
+| Table | Purpose | Key columns |
+|---|---|---|
+| `AspNetUsers` | Accounts (ASP.NET Core Identity + Sahyog fields) | `UserName` = phone `+91...` (unique), `PasswordHash`, `FullName`, `AccountType` (Individual/Organisation), `OrganisationName`, `OrganisationStatus` (NotApplicable/Pending/Verified/Rejected), `StateId`, `DistrictId`, `Area`, `PinCode`, `AddressLine`, `ShowFullAddress`, `IsBlocked` |
+| `AspNetRoles`, `AspNetUserRoles` | Roles `Admin` and `Member` | |
+| `AspNetUserClaims/Logins/Tokens`, `AspNetRoleClaims` | Created by Identity; unused for now | |
+| `States` | 36 states/UTs | `Name` (unique) |
+| `Districts` | 776 districts | `StateId`, `Name` (unique per state) |
+| `Categories` | Food, Medicines, Clothes, ... | `Name`, `Icon` (Bootstrap icon name), `SortOrder` |
+| `Resources` | Listings (Give Help) | `OwnerId`, `CategoryId`, `Title`, `Description`, `QuantityAvailable` (>= 0, check constraint), `Unit`, location columns, `AddressLine`, `Latitude`/`Longitude` (unused, future maps), `IsActive`, `DeactivationNote` (admin reason), `RowVersion` |
+| `Requests` | A member asking for a listing | `ResourceId`, `RequesterId`, `Quantity` (> 0), `Message`, `Status`, `CreatedAt`, `UpdatedAt`, `HandedOverAt` |
+| `RequestStatusHistory` | Every status change (transparency) | `RequestId`, `FromStatus`, `ToStatus`, `ChangedById` (null = automatic), `Note`, `ChangedAt` |
+
+Enums are stored as **text** (`'Pending'`, `'Organisation'`) so data is readable in SSMS. All times are UTC.
+
+## Relationships
+```
+States 1--* Districts
+AspNetUsers *--1 States / Districts          (home location)
+Resources   *--1 AspNetUsers (owner), Categories, States, Districts
+Requests    *--1 Resources, AspNetUsers (requester)
+RequestStatusHistory *--1 Requests (deleted with its request), AspNetUsers (who changed it)
+```
+Deletes are `NO ACTION` except history, so records are never silently removed.
+
+## Important constraints and indexes
+- `UX_Requests_OneOpenPerMemberPerListing`: unique on (`ResourceId`, `RequesterId`) **where** `Status IN ('Pending','Approved','HandedOver')`. One open request per member per listing.
+- `Resources.RowVersion`: SQL Server `rowversion`. If two approvals change the same listing at the same moment, the second save fails and the user is asked to try again (no double-booking).
+- Check constraints: `QuantityAvailable >= 0`, `Quantity > 0`.
+- Unique phone number (`IX_AspNetUsers_PhoneNumber`), unique user name.
+- Search indexes on (`IsActive`, `DistrictId`, `CreatedAt`) and (`IsActive`, `StateId`, `CreatedAt`).
+
+## Seed data (inserted on startup only if missing; never updated or deleted)
+- States/districts from `Infrastructure/Data/SeedData/india-locations.json`. Source: a public GitHub dataset (sab99r/Indian-States-And-Districts, ~2019) **updated by hand** for later changes (Andhra Pradesh's 26 districts, Ladakh UT, the Dadra & Nagar Haveli and Daman & Diu merger, new districts in Tamil Nadu, Rajasthan, Chhattisgarh, MP, Telangana, WB, Karnataka, Punjab, Mizoram, Meghalaya, Nagaland, Arunachal, Sikkim renames; Andaman & Nicobar added). Not verified against the official LGD directory; see known issues in `testing.md`.
+- 10 categories.
+- Roles `Admin`, `Member`.
+- First admin account from configuration `Seed:AdminPhone` / `Seed:AdminPassword` (user-secrets locally, environment variables in Docker).
+
+## Migrations
+
+| Migration | What it does | Applied to local `Sahyog` |
+|---|---|---|
+| `InitialCreate` | Creates all tables above | Yes, 2026-12-04 (database was empty; script reviewed: only CREATE statements) |
+
+### Safe workflow for a new migration
+```
+dotnet tool run dotnet-ef migrations add <Name> --project backend/Sahyog.Api --output-dir Infrastructure/Data/Migrations
+dotnet tool run dotnet-ef migrations script --idempotent --project backend/Sahyog.Api --output migration.sql
+# read migration.sql, look for DROP / ALTER COLUMN on existing data
+dotnet tool run dotnet-ef database update --project backend/Sahyog.Api
+```
+In Docker/production the API applies migrations itself on startup (`Database__ApplyMigrationsOnStartup=true`) because that database starts empty.
+
+### Test database
+Integration tests use **`Sahyog_Tests`**, which is deleted and recreated at the start of each test run. The test code refuses to reset any database whose name does not end in `_Tests`.
