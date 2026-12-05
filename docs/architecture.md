@@ -89,6 +89,14 @@ EF Core is an ORM: we write C# classes and LINQ queries, and EF Core writes the 
 `FindHelp.ngOnInit` takes the saved filters (first time: the member's own state and district) -> `ResourceService.search` -> `GET /api/resources?districtId=..&page=1&pageSize=12`. "Search", a category chip or "Show items" calls `search()`, which saves the filters and loads page 1 again; "Show more" loads the next page and adds it below. Loading, empty ("Nothing found yet" + "Search all places") and error ("Try again") states are shown.
 `ResourceDetails` loads `GET /api/resources/{id}` and decides which box to show from the API's answer: `isMine` -> "This is your listing", `myOpenRequestId` -> "You have asked" + link, visitor -> "Log in to ask", `canParticipate=false` -> organisation notice, otherwise the request form. The phone, Call/WhatsApp buttons and address appear only when the API sent them (`contactHidden=false`). The quantity box only allows 1..available; the API checks again, and if it refuses (for example someone else got the last items) its message is shown and the page reloads the latest quantity.
 
+**Give Help screens** (`features/give-help`)
+- *My listings*: `GET /api/resources/mine`. Status badge from the API's data: hidden by admin (`deactivationNote`), closed (`isActive=false`), none left (quantity 0) or shown. Close asks for confirmation, then `POST /deactivate` (the API declines waiting requests); "Show again" calls `POST /activate` (not offered for admin-hidden listings; the API refuses those anyway).
+- *Listing form*: a new listing starts with the giver's profile location. Editing loads `GET /api/resources/{id}`, keeps its `version` and sends it with `PUT`. If the API answers 409 because a request was approved meanwhile, the form shows the message and a "Load the latest details" button.
+- *Requests for my items*: `GET /api/requests/incoming?filter=Open|Closed|All&resourceId=`. The requester's phone appears only when the API sends it (after approval). `RequestActions` shows the allowed buttons; after an action the updated request from the API replaces the old one. If the API refuses with 409 (for example "Only 1 packs left"), the message is shown and the list reloads.
+
+**Editing a listing safely (optimistic concurrency)**
+`ResourceService.UpdateAsync` compares the form's `version` with the listing's `RowVersion`. Different -> 409 "This item changed while you were editing". Same -> save; SQL Server also checks the row version in the UPDATE, so a change in the same instant still gives 409.
+
 **Ask for an item**
 `POST /api/requests` -> `RequestService.CreateAsync`: participant check -> listing exists -> no open request already -> fewer than 5 pending -> `ResourceRequest.Create` (quantity and own-item rules, first history row) -> save.
 
@@ -149,7 +157,9 @@ Standalone components (no NgModules), signals for state, reactive forms, Bootstr
 | `app/shared/` | Small reusable pieces: `location-fields` (state + district dropdowns that reload districts), `address-fields` (location + area + PIN + address), `field-error` (red message under a field: server message first, then our own), `account-notice` (organisation waiting / rejected), `status-badge`, `phone` pipe. |
 | `app/features/auth/` | `login`, `register` (person or organisation), `profile` (edit details, change password). |
 | `app/features/find-help/` | `find-help` (search box, category chips, location filters, results with "Show more"), `resource-details` (item, giver contact, "Ask for this item" form), `find-help-filters` (remembers the last search; starts with the member's district). |
-| `app/core/resource.service.ts`, `request.service.ts` | One method per API endpoint for listings and requests. |
+| `app/core/resource.service.ts`, `request.service.ts` | One method per API endpoint for listings and requests. `RequestService.act(id, action, note)` runs any allowed action. |
+| `app/features/give-help/` | `my-listings` (status, waiting requests, edit / close / show again), `listing-form` (new + edit, sends `version`), `incoming-requests` (requests for my items, Open/Finished/All, one listing via `?resourceId=`), `give-tabs`. |
+| `app/shared/request-actions.ts` | The buttons under a request, exactly the API's `allowedActions` (approve, decline, given, cancel, received, not received); asks for a note or a confirmation where needed. |
 | `app/features/` | One folder per area: home, auth, find-help, give-help, requests, admin. |
 | `src/styles.css` | Sahyog colours and mobile-friendly sizes on top of Bootstrap. |
 

@@ -17,7 +17,7 @@ describe('error helpers', () => {
   });
 
   it('explains a network failure in plain words', () => {
-    const err = new HttpErrorResponse({ status: 0 });
-    expect(errorMessage(err)).toContain('Cannot reach Sahyog');
+    expect(errorMessage(new HttpErrorResponse({ status: 0 }))).toContain('Cannot reach Sahyog');
+    expect(errorMessage(new HttpErrorResponse({ status: 502 }))).toContain('Cannot reach Sahyog');
   });
 });

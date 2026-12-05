@@ -35,10 +35,10 @@ Validation errors (400) also contain `errors: { "Phone": ["Please enter a valid 
 | Method | Path | Auth | Notes |
 |---|---|---|---|
 | GET | `/api/resources?search=&categoryId=&stateId=&districtId=&pinCode=&page=&pageSize=` | optional | Find Help. Phone/address only when logged in. |
-| GET | `/api/resources/{id}` | optional | Details. Owner also gets `pendingRequestCount`; a member gets `myOpenRequestId`. |
+| GET | `/api/resources/{id}` | optional | Details. Owner also gets `pendingRequestCount`; a member gets `myOpenRequestId`. Every listing has a `version` (changes on every save). |
 | GET | `/api/resources/mine` | yes | My listings |
 | POST | `/api/resources` | participant | Body: categoryId, title, description?, quantity, unit, stateId, districtId, area, pinCode, addressLine? |
-| PUT | `/api/resources/{id}` | owner | Same body |
+| PUT | `/api/resources/{id}` | owner | Same body, plus `version` (from the listing you are editing). If the listing changed since (e.g. a request was approved), answers **409** and nothing is saved. `quantity` is the amount available now (approved quantities are already taken out). |
 | POST | `/api/resources/{id}/deactivate` | owner | Close listing; pending requests are rejected |
 | POST | `/api/resources/{id}/activate` | owner | Show again (not if hidden by admin) |
 

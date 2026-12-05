@@ -139,6 +139,8 @@ export interface Resource {
   contactHidden: boolean;
   pendingRequestCount: number | null;
   myOpenRequestId: number | null;
+  /** Changes every time the listing is saved; sent back when editing (see SaveResourceBody). */
+  version: string;
 }
 
 export interface SaveResourceBody {
@@ -152,6 +154,8 @@ export interface SaveResourceBody {
   area: string;
   pinCode: string;
   addressLine: string | null;
+  /** Only when editing: the version the form was filled from. The API refuses the save if it changed. */
+  version?: string | null;
 }
 
 export interface ResourceSearch {

@@ -40,6 +40,14 @@ public class SaveResourceRequest
 
     [StringLength(250)]
     public string? AddressLine { get; set; }
+
+    /// <summary>
+    /// Only when editing: the <c>version</c> of the listing the form was filled from.
+    /// If the listing changed since then (for example a request was approved and its quantity
+    /// reserved), the save is refused so the giver does not overwrite the new quantity.
+    /// </summary>
+    [StringLength(100)]
+    public string? Version { get; set; }
 }
 
 /// <summary>Find Help filters. All optional.</summary>
@@ -93,4 +101,6 @@ public record ResourceDto(
     /// <summary>For the owner: requests waiting for a reply.</summary>
     int? PendingRequestCount,
     /// <summary>For a logged-in member: their open request on this listing, if any.</summary>
-    int? MyOpenRequestId);
+    int? MyOpenRequestId,
+    /// <summary>Changes every time the listing is saved (SQL Server rowversion). Sent back when editing.</summary>
+    string Version);

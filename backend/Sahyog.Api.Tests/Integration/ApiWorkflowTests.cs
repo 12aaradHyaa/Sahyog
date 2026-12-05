@@ -115,6 +115,52 @@ public class ApiWorkflowTests(SahyogApiFactory factory)
     }
 
     [Fact]
+    public async Task Editing_from_an_old_version_cannot_undo_a_reservation()
+    {
+        var (giver, _) = await users.RegisterAsync();
+        var (asker, _) = await users.RegisterAsync();
+        var listing = await users.CreateListingAsync(giver, quantity: 10);
+
+        // The giver opens the edit form (version A) ...
+        var form = await users.ListingAsync(quantity: 10, title: "Rice bags, updated");
+        form.Version = listing.Version;
+
+        // ... meanwhile a request for 4 is approved, so 6 are left.
+        var request = await AskAsync(asker, listing.Id, 4);
+        await (await giver.PostJsonAsync($"/api/requests/{request.Id}/approve")).ReadAsync<RequestDto>();
+
+        // Saving the old form (quantity 10) is refused, and the reservation stays.
+        var stale = await giver.PutAsJsonAsync($"/api/resources/{listing.Id}", form, SahyogApiFactory.Json);
+        Assert.Equal(HttpStatusCode.Conflict, stale.StatusCode);
+        var current = await giver.GetFromJsonAsync<ResourceDto>($"/api/resources/{listing.Id}", SahyogApiFactory.Json);
+        Assert.Equal(6, current!.QuantityAvailable);
+
+        // With the latest version the edit is saved.
+        form.Version = current.Version;
+        form.Quantity = 8;
+        var saved = await (await giver.PutAsJsonAsync($"/api/resources/{listing.Id}", form, SahyogApiFactory.Json)).ReadAsync<ResourceDto>();
+        Assert.Equal(8, saved.QuantityAvailable);
+        Assert.Equal("Rice bags, updated", saved.Title);
+        Assert.NotEqual(current.Version, saved.Version);
+    }
+
+    [Fact]
+    public async Task Only_the_owner_can_edit_or_close_a_listing()
+    {
+        var (giver, _) = await users.RegisterAsync();
+        var (other, _) = await users.RegisterAsync();
+        var listing = await users.CreateListingAsync(giver);
+
+        var edit = await other.PutAsJsonAsync($"/api/resources/{listing.Id}", await users.ListingAsync(), SahyogApiFactory.Json);
+        var close = await other.PostJsonAsync($"/api/resources/{listing.Id}/deactivate");
+        var incoming = await (await other.GetAsync("/api/requests/incoming?filter=All")).ReadAsync<PagedResult<RequestDto>>();
+
+        Assert.Equal(HttpStatusCode.Forbidden, edit.StatusCode);
+        Assert.Equal(HttpStatusCode.Forbidden, close.StatusCode);
+        Assert.Empty(incoming.Items);
+    }
+
+    [Fact]
     public async Task Cancel_after_approval_restores_quantity()
     {
         var (giver, _) = await users.RegisterAsync();

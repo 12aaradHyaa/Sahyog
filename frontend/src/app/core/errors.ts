@@ -12,7 +12,9 @@ export function errorMessage(err: unknown): string {
   if (!(err instanceof HttpErrorResponse)) {
     return EN['error.generic'];
   }
-  if (err.status === 0) {
+  // 0 = no answer at all (offline). 502/503/504 = the web server or proxy in front of the
+  // API could not reach it (the API itself never sends these).
+  if (err.status === 0 || err.status === 502 || err.status === 503 || err.status === 504) {
     return EN['error.network'];
   }
 

@@ -5,6 +5,9 @@ import { Profile } from './features/auth/profile';
 import { Register } from './features/auth/register';
 import { FindHelp } from './features/find-help/find-help';
 import { ResourceDetails } from './features/find-help/resource-details';
+import { IncomingRequests } from './features/give-help/incoming-requests';
+import { ListingForm } from './features/give-help/listing-form';
+import { MyListings } from './features/give-help/my-listings';
 import { Home } from './features/home/home';
 import { NotFound } from './features/not-found';
 
@@ -13,6 +16,10 @@ export const routes: Routes = [
   { path: '', component: Home, title: 'Sahyog' },
   { path: 'find', component: FindHelp, title: 'Find Help - Sahyog' },
   { path: 'find/:id', component: ResourceDetails, title: 'Item - Sahyog' },
+  { path: 'give', component: MyListings, canActivate: [authGuard], title: 'Give Help - Sahyog' },
+  { path: 'give/new', component: ListingForm, canActivate: [authGuard], title: 'List an item - Sahyog' },
+  { path: 'give/requests', component: IncomingRequests, canActivate: [authGuard], title: 'Requests for my items - Sahyog' },
+  { path: 'give/:id/edit', component: ListingForm, canActivate: [authGuard], title: 'Edit listing - Sahyog' },
   { path: 'login', component: Login, canActivate: [guestGuard], title: 'Log in - Sahyog' },
   { path: 'register', component: Register, canActivate: [guestGuard], title: 'Join Sahyog' },
   { path: 'profile', component: Profile, canActivate: [authGuard], title: 'My profile - Sahyog' },

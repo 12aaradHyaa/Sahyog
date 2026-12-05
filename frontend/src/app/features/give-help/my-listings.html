@@ -1,0 +1,87 @@
+<app-give-tabs />
+<app-account-notice />
+
+@if (auth.user()?.canParticipate) {
+  <a routerLink="/give/new" class="btn btn-accent btn-lg w-100 mb-3">
+    <i class="bi bi-plus-lg"></i> {{ 'give.newListing' | t }}
+  </a>
+}
+
+@if (loading()) {
+  <div class="text-center py-5 text-secondary" role="status">
+    <div class="spinner-border text-primary mb-2"></div>
+    <div>{{ 'common.loading' | t }}</div>
+  </div>
+} @else if (error()) {
+  <div class="alert alert-danger d-flex flex-wrap align-items-center gap-2" role="alert">
+    <span class="me-auto">{{ error() }}</span>
+    <button type="button" class="btn btn-sm btn-outline-danger" (click)="load()">{{ 'common.tryAgain' | t }}</button>
+  </div>
+} @else if (listings().length === 0) {
+  <div class="card">
+    <div class="card-body text-center py-5">
+      <i class="bi bi-gift display-6 text-secondary"></i>
+      <h2 class="h5 fw-bold mt-3">{{ 'give.noListings' | t }}</h2>
+      <p class="text-secondary mb-0">{{ 'give.noListingsText' | t }}</p>
+    </div>
+  </div>
+} @else {
+  <div class="d-grid gap-3">
+    @for (item of listings(); track item.id) {
+      <div class="card" [class.opacity-75]="!item.isActive">
+        <div class="card-body">
+          <div class="d-flex gap-3">
+            <span class="icon-circle"><i class="bi" [class]="'bi-' + item.categoryIcon"></i></span>
+            <div class="flex-grow-1">
+              <div class="d-flex flex-wrap align-items-center gap-2 mb-1">
+                <h2 class="h6 fw-bold mb-0">{{ item.title }}</h2>
+                <!-- Listing status, from the API's isActive / deactivationNote / quantity -->
+                @if (item.deactivationNote) {
+                  <span class="badge text-bg-danger">{{ 'give.statusHidden' | t }}</span>
+                } @else if (!item.isActive) {
+                  <span class="badge text-bg-secondary">{{ 'give.statusClosed' | t }}</span>
+                } @else if (item.quantityAvailable === 0) {
+                  <span class="badge text-bg-warning">{{ 'give.statusAllGiven' | t }}</span>
+                } @else {
+                  <span class="badge text-bg-success">{{ 'give.statusActive' | t }}</span>
+                }
+              </div>
+              <div class="fw-semibold text-primary">{{ 'find.available' | t: { quantity: item.quantityAvailable, unit: item.unit } }}</div>
+              <div class="small text-secondary">
+                <i class="bi bi-geo-alt"></i> {{ item.area }}, {{ item.districtName }} · {{ item.pinCode }}
+                · {{ 'give.updated' | t: { when: (item.updatedAt | timeAgo) } }}
+              </div>
+              @if (item.deactivationNote) {
+                <div class="small text-danger mt-1">{{ 'give.hiddenReason' | t: { note: item.deactivationNote } }}</div>
+              }
+              @if (item.pendingRequestCount) {
+                <a class="btn btn-sm btn-warning mt-2" routerLink="/give/requests" [queryParams]="{ resourceId: item.id }">
+                  <i class="bi bi-bell-fill"></i>
+                  {{ (item.pendingRequestCount === 1 ? 'give.waitingOne' : 'give.waiting') | t: { count: item.pendingRequestCount } }}
+                </a>
+              }
+            </div>
+          </div>
+
+          <div class="d-flex flex-wrap gap-2 mt-3">
+            <a class="btn btn-outline-primary btn-sm flex-fill" [routerLink]="['/give', item.id, 'edit']">
+              <i class="bi bi-pencil"></i> {{ 'give.edit' | t }}
+            </a>
+            <a class="btn btn-outline-secondary btn-sm flex-fill" routerLink="/give/requests" [queryParams]="{ resourceId: item.id, filter: 'All' }">
+              <i class="bi bi-inbox"></i> {{ 'give.requests' | t }}
+            </a>
+            @if (item.isActive) {
+              <button type="button" class="btn btn-outline-danger btn-sm flex-fill" [disabled]="busyId() === item.id" (click)="close(item)">
+                <i class="bi bi-x-circle"></i> {{ 'give.close' | t }}
+              </button>
+            } @else if (!item.deactivationNote) {
+              <button type="button" class="btn btn-outline-success btn-sm flex-fill" [disabled]="busyId() === item.id" (click)="reopen(item)">
+                <i class="bi bi-arrow-counterclockwise"></i> {{ 'give.reopen' | t }}
+              </button>
+            }
+          </div>
+        </div>
+      </div>
+    }
+  </div>
+}

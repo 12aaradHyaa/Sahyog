@@ -1,0 +1,105 @@
+<div class="narrow">
+  <a routerLink="/give" class="btn btn-link px-0 mb-2"><i class="bi bi-arrow-left"></i> {{ 'give.backToListings' | t }}</a>
+  <h1 class="page-title">{{ (isEdit() ? 'give.editTitle' : 'give.newTitle') | t }}</h1>
+  <p class="text-secondary">{{ (isEdit() ? 'give.editSubtitle' : 'give.newSubtitle') | t }}</p>
+
+  <app-account-notice />
+
+  @if (loading()) {
+    <div class="text-center py-5 text-secondary" role="status">
+      <div class="spinner-border text-primary mb-2"></div>
+      <div>{{ 'common.loading' | t }}</div>
+    </div>
+  } @else if (loadError()) {
+    <div class="card">
+      <div class="card-body text-center py-5">
+        <p class="fs-5">{{ loadError() }}</p>
+        <a routerLink="/give" class="btn btn-primary">{{ 'give.backToListings' | t }}</a>
+      </div>
+    </div>
+  } @else if (auth.user()?.canParticipate) {
+    <form [formGroup]="form" (ngSubmit)="save()" novalidate>
+      <!-- What -->
+      <div class="card mb-3">
+        <div class="card-body p-4 d-grid gap-3">
+          <fieldset>
+            <legend class="form-label fs-6">{{ 'give.category' | t }}</legend>
+            <div class="category-grid">
+              @for (category of categories$ | async; track category.id) {
+                <div>
+                  <input type="radio" class="btn-check" name="categoryId" formControlName="categoryId"
+                         [id]="'cat-' + category.id" [value]="category.id" />
+                  <label class="btn btn-outline-primary w-100 py-2" [for]="'cat-' + category.id">
+                    <i class="bi" [class]="'bi-' + category.icon"></i>{{ category.name }}
+                  </label>
+                </div>
+              }
+            </div>
+            <app-field-error [control]="form.controls.categoryId" message="give.categoryRequired" [server]="serverErrors()['categoryId']" />
+          </fieldset>
+
+          <div>
+            <label class="form-label" for="title">{{ 'give.itemTitle' | t }}</label>
+            <input id="title" class="form-control" formControlName="title" maxlength="100" [placeholder]="'give.itemTitlePlaceholder' | t" />
+            <app-field-error [control]="form.controls.title" message="give.titleInvalid" [server]="serverErrors()['title']" />
+          </div>
+
+          <div>
+            <label class="form-label" for="description">
+              {{ 'give.description' | t }} <span class="text-secondary fw-normal">({{ 'common.optional' | t }})</span>
+            </label>
+            <textarea id="description" class="form-control" rows="3" maxlength="1000" formControlName="description"
+                      [placeholder]="'give.descriptionPlaceholder' | t"></textarea>
+            <app-field-error [control]="form.controls.description" message="give.descriptionInvalid" [server]="serverErrors()['description']" />
+          </div>
+
+          <div class="row g-3">
+            <div class="col-6">
+              <label class="form-label" for="quantity">{{ (isEdit() ? 'give.quantityNow' : 'give.quantity') | t }}</label>
+              <input id="quantity" class="form-control" type="number" inputmode="numeric" min="1" max="10000" formControlName="quantity" />
+              <app-field-error [control]="form.controls.quantity" message="give.quantityInvalid" [server]="serverErrors()['quantity']" />
+            </div>
+            <div class="col-6">
+              <label class="form-label" for="unit">{{ 'give.unit' | t }}</label>
+              <input id="unit" class="form-control" formControlName="unit" list="unit-suggestions" maxlength="30"
+                     [placeholder]="'give.unitPlaceholder' | t" />
+              <datalist id="unit-suggestions">
+                @for (unit of units; track unit) {
+                  <option [value]="unit"></option>
+                }
+              </datalist>
+              <app-field-error [control]="form.controls.unit" message="give.unitRequired" [server]="serverErrors()['unit']" />
+            </div>
+          </div>
+          @if (isEdit()) {
+            <div class="form-text mt-0"><i class="bi bi-info-circle"></i> {{ 'give.quantityNowHelp' | t }}</div>
+          }
+        </div>
+      </div>
+
+      <!-- Where to collect it -->
+      <div class="card mb-4">
+        <div class="card-body p-4">
+          <h2 class="h5 fw-bold mb-1">{{ 'give.whereTitle' | t }}</h2>
+          <p class="text-secondary small mb-3">{{ 'give.whereText' | t }}</p>
+          <app-address-fields [group]="form" [serverErrors]="serverErrors()" addressHelp="give.addressHelp" />
+        </div>
+      </div>
+
+      @if (error()) {
+        <div class="alert alert-danger" role="alert">
+          {{ error() }}
+          @if (changedMeanwhile()) {
+            <button type="button" class="btn btn-sm btn-outline-danger d-block mt-2" (click)="reloadLatest()">
+              {{ 'give.loadLatest' | t }}
+            </button>
+          }
+        </div>
+      }
+
+      <button type="submit" class="btn btn-primary btn-lg w-100" [disabled]="saving()">
+        {{ (saving() ? 'give.saving' : isEdit() ? 'give.saveChanges' : 'give.publish') | t }}
+      </button>
+    </form>
+  }
+</div>

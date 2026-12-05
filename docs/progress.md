@@ -17,8 +17,9 @@ Deadline: **2026-12-09**.
 | Frontend scaffold and core (Angular 22, Bootstrap, auth, interceptor, guards, translations, app shell, home) | Done | 2026-12-05 |
 | Frontend: login, register, profile | Done | 2026-12-05, checked in a headless browser |
 | Frontend: Find Help (search, details, ask for an item) | Done | 2026-12-05, checked in a headless browser with real API data |
-| Frontend: Give Help (my listings, create/edit/close, incoming requests) | Next | |
-| Frontend: My Requests (request details, actions, history), admin | Pending | |
+| Frontend: Give Help (my listings, create/edit/close/reopen, incoming requests, approve/decline) | Done | 2026-12-05, checked in a headless browser with real API data |
+| Frontend: My Requests (request details, actions, history) | Next | |
+| Frontend: Admin | Pending | |
 | Frontend Dockerfile + docker-compose | Pending | |
 | Health awareness corner | Optional | Only if time permits |
 | Deployment | Waiting | Needs the user's hosting instructions (free only) |
@@ -42,4 +43,8 @@ Deadline: **2026-12-09**.
 - 2026-12-05: Find Help starts with the member's own district (visitors see everywhere); filters are remembered while the app is open (`FindHelpFilters`), not in the address bar.
 - 2026-12-05: After sending a request the member stays on the item page, which then shows "You have asked for this item" (from the API's `myOpenRequestId`).
 - 2026-12-05: Backend message when an item has 0 left changed to "Sorry, this item has all been given away." (was "Only 0 ... available"). No rule change.
+- 2026-12-05: Listing edits use optimistic concurrency: the listing's SQL Server `RowVersion` is sent as `version` and must come back on save, otherwise 409. Stops an old edit form from undoing a quantity reserved by an approval meanwhile. API change only, no schema change or migration.
+- 2026-12-05: No expiry date on listings: the API and database have none, and adding one needs a schema change (not done). Givers can mention expiry in the description.
+- 2026-12-05: Request buttons come from one shared component (`shared/request-actions.ts`) that shows only the API's `allowedActions`; reused by My Requests next.
+- 2026-12-05: 502/503/504 from the proxy are shown as "Cannot reach Sahyog right now".
 - 2026-12-05: Frontend uses standalone components, signals for state, reactive forms, and a simple translation pipe (`| t`) instead of a translation library.

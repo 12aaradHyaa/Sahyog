@@ -6,7 +6,7 @@ dotnet test backend/Sahyog.slnx
 ```
 Needs SQL Server at `.\SQLEXPRESS`. The integration tests create and reset a separate database **`Sahyog_Tests`** (never `Sahyog`). To use another server set `SAHYOG_TEST_CONNECTION`.
 
-## Automated tests (backend): 53 passing (2026-12-05)
+## Automated tests (backend): 55 passing (2026-12-05)
 
 **Unit tests** (`Sahyog.Api.Tests/Unit`, no database)
 - `ResourceRequestTests`: every request status change, quantity reserve/restore, invalid transitions, 7-day Unconfirmed, late confirmation recorded in history, 14-day Expiry, closing a listing, admin resolve/cancel, `allowedActions` for each role.
@@ -14,6 +14,8 @@ Needs SQL Server at `.\SQLEXPRESS`. The integration tests create and reset a sep
 
 **Integration tests** (`Sahyog.Api.Tests/Integration`, real API + SQL Server)
 - Full journey: list -> search -> request -> approve -> handed over -> received, including all privacy rules (anonymous vs member vs giver).
+- Editing a listing from an old `version` (a request was approved meanwhile) is refused with 409 and the reserved quantity stays; with the latest version the edit saves.
+- Only the owner can edit or close a listing; other members see no incoming requests for it.
 - Duplicate request (409), too much quantity (400), own item (400), approving more than left (409).
 - Cancel after approval restores quantity and hides the requester's phone again.
 - Max 5 pending requests.
@@ -32,8 +34,18 @@ Run inside `frontend/`: `npm test -- --watch=false` (Vitest).
 - `shared/phone.pipe.spec.ts`: phone display format.
 - `features/find-help/find-help-filters.spec.ts`: visitors start with no location, members with their own district; last search remembered, reset for a different member.
 - `shared/time-ago.pipe.spec.ts`: today / yesterday / days ago / date.
+- `shared/request-actions.spec.ts`: shows exactly the API's allowed actions (never admin ones); a button calls the matching endpoint and passes on the updated request.
 
 ## Manual checks done
+- 2026-12-05: Give Help driven in headless Edge (phone width) as the test giver, other people played through the API:
+  - My listings: 5 listings with correct status ("Shown in Find Help", "None left") and "1 request waiting".
+  - New listing: empty form shows 4 messages; location filled from the profile; published, appears in Find Help search.
+  - Edit while a request was approved meanwhile: save refused with a clear message; "Load the latest details" shows quantity 1; saved with quantity 3.
+  - Close: badge "Closed", gone from search; Show again: back in search.
+  - Incoming: approve (rice 6 -> 4 reserved, phone appears, buttons change to "I have given it" / "Cancel request"); decline with a note -> "Not approved".
+  - Two requests for 2 when 3 left: first approved, second refused by the API ("Only 1 packs left...") and shown on the card; quantity stays 1.
+  - Another member: empty My listings and Requests; editing someone else's listing -> "You can only edit items you listed yourself."; visitor -> login page and back.
+  - API stopped: "Cannot reach Sahyog right now" with Try again.
 - 2026-12-05: Find Help driven in headless Edge with real listings created through the API by a test giver ("Test Meera Joshi", 4 in Pune, 1 in Mumbai):
   - Visitor: 5 items "from everywhere"; item page shows no phone, "Log in to see the phone number", login link returns to the item.
   - Member in Pune: starts with 4 items "in Pune (your district)"; "rice" -> 1; Clothes in Pune -> empty state; "Search all places" -> the Mumbai item; phone, Call/WhatsApp and the shared address shown.

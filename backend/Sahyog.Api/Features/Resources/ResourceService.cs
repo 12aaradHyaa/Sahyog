@@ -134,6 +134,22 @@ public class ResourceService(AppDbContext db, CurrentUser currentUser, LocationV
         var resource = await GetOwnListingAsync(id, ct);
         await ValidateAsync(form, ct);
 
+        // Optimistic concurrency: the form says which version of the listing it was filled from.
+        // If a request was approved meanwhile, the quantity in the form is out of date, so refuse.
+        if (form.Version is not null)
+        {
+            var expected = new byte[16];
+            if (!Convert.TryFromBase64String(form.Version, expected, out var length) ||
+                !resource.RowVersion.AsSpan().SequenceEqual(expected.AsSpan(0, length)))
+            {
+                throw new BusinessRuleException(
+                    "This item changed while you were editing (for example, a request was approved). " +
+                    "Please check the latest quantity and save again.", isConflict: true);
+            }
+            // A change in the moment between this check and the save is still caught:
+            // RowVersion is a concurrency token, so SaveChanges fails with 409 if the row changed.
+        }
+
         CopyFormToResource(form, resource, clock.GetUtcNow().UtcDateTime);
         await db.SaveChangesAsync(ct);
         return await GetAsync(id, ct);
@@ -269,6 +285,7 @@ public class ResourceService(AppDbContext db, CurrentUser currentUser, LocationV
             IsMine: isMine,
             ContactHidden: !showContacts,
             PendingRequestCount: null,
-            MyOpenRequestId: null);
+            MyOpenRequestId: null,
+            Version: Convert.ToBase64String(r.RowVersion));
     }
 }
