@@ -2,11 +2,12 @@ import { Component, inject } from '@angular/core';
 import { RouterLink } from '@angular/router';
 import { AuthService } from '../../core/auth.service';
 import { TranslatePipe } from '../../i18n/translation.service';
+import { AccountNotice } from '../../shared/account-notice';
 
 /** Landing page: two big choices, "I need something" and "I want to give". */
 @Component({
   selector: 'app-home',
-  imports: [RouterLink, TranslatePipe],
+  imports: [RouterLink, TranslatePipe, AccountNotice],
   templateUrl: './home.html',
   styles: `
     .hero {

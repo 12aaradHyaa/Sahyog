@@ -27,8 +27,12 @@ Needs SQL Server at `.\SQLEXPRESS`. The integration tests create and reset a sep
 ## Automated tests (frontend)
 Run inside `frontend/`: `npm test -- --watch=false` (Vitest).
 - `app.spec.ts`: the app shell shows the brand and a login button for visitors.
+- `core/errors.spec.ts`: API problem details become friendly messages; field names map to form controls.
+- `i18n/translation.service.spec.ts`: text lookup, `{name}` filling, missing keys.
+- `shared/phone.pipe.spec.ts`: phone display format.
 
 ## Manual checks done
+- 2026-12-05: Auth screens driven in headless Edge (phone width) against the local API: empty register form shows 7 field messages; register a person (districts load for the chosen state, welcome message, home); profile edit saves; wrong password shows the API message; login with "+91-" format works; login page redirects when already logged in; organisation registration requires name + address and then shows "being checked". Test accounts are named "Test ...".
 - 2026-12-05: Frontend dev server with the API: `/api/ping` and `/api/categories` reached through the proxy; home page checked in headless Edge at desktop and narrow (phone) widths.
 - 2026-12-04: API started against local `Sahyog`; seeding created 36 states/UTs, 776 districts, 10 categories, admin. Ping, states, districts, categories, admin login and admin summary checked; wrong password -> 400; anonymous admin call -> 401.
 

@@ -1,0 +1,43 @@
+<div class="narrow">
+  <div class="card">
+    <div class="card-body p-4">
+      <h1 class="page-title">{{ 'login.title' | t }}</h1>
+      <p class="text-secondary mb-4">{{ 'login.subtitle' | t }}</p>
+
+      @if (error()) {
+        <div class="alert alert-danger" role="alert">{{ error() }}</div>
+      }
+
+      <form [formGroup]="form" (ngSubmit)="submit()" novalidate>
+        <div class="mb-3">
+          <label class="form-label" for="phone">{{ 'login.phone' | t }}</label>
+          <input id="phone" class="form-control" type="tel" inputmode="tel" autocomplete="tel"
+                 placeholder="98765 43210" formControlName="phone" />
+          <app-field-error [control]="form.controls.phone" message="login.phoneRequired" />
+        </div>
+
+        <div class="mb-2">
+          <label class="form-label" for="password">{{ 'login.password' | t }}</label>
+          <input id="password" class="form-control" [type]="showPassword() ? 'text' : 'password'"
+                 autocomplete="current-password" formControlName="password" />
+          <app-field-error [control]="form.controls.password" message="login.passwordRequired" />
+        </div>
+        <div class="form-check mb-4">
+          <input id="showPassword" class="form-check-input" type="checkbox"
+                 [checked]="showPassword()" (change)="showPassword.set(!showPassword())" />
+          <label class="form-check-label" for="showPassword">{{ 'login.showPassword' | t }}</label>
+        </div>
+
+        <button type="submit" class="btn btn-primary btn-lg w-100" [disabled]="working()">
+          {{ (working() ? 'login.working' : 'login.submit') | t }}
+        </button>
+      </form>
+
+      <p class="text-center mt-4 mb-2">
+        {{ 'login.noAccount' | t }}
+        <a routerLink="/register" class="fw-semibold">{{ 'login.registerLink' | t }}</a>
+      </p>
+      <p class="small text-secondary text-center mb-0">{{ 'login.forgot' | t }}</p>
+    </div>
+  </div>
+</div>

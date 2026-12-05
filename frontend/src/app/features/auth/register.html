@@ -1,0 +1,98 @@
+<div class="narrow">
+  <h1 class="page-title">{{ 'register.title' | t }}</h1>
+  <p class="text-secondary mb-4">{{ 'register.subtitle' | t }}</p>
+
+  <form [formGroup]="form" (ngSubmit)="submit()" novalidate>
+    <!-- Step 1: who is joining -->
+    <p class="form-label">{{ 'register.iAm' | t }}</p>
+    <div class="row g-2 mb-4">
+      <div class="col-6">
+        <button type="button" class="card type-option w-100 h-100 text-start p-3"
+                [class.selected]="!isOrganisation()" [attr.aria-pressed]="!isOrganisation()"
+                (click)="chooseType('Individual')">
+          <i class="bi bi-person fs-3 text-primary"></i>
+          <span class="fw-bold d-block">{{ 'register.individual' | t }}</span>
+          <span class="small text-secondary">{{ 'register.individualText' | t }}</span>
+        </button>
+      </div>
+      <div class="col-6">
+        <button type="button" class="card type-option w-100 h-100 text-start p-3"
+                [class.selected]="isOrganisation()" [attr.aria-pressed]="isOrganisation()"
+                (click)="chooseType('Organisation')">
+          <i class="bi bi-building fs-3 text-primary"></i>
+          <span class="fw-bold d-block">{{ 'register.organisation' | t }}</span>
+          <span class="small text-secondary">{{ 'register.organisationText' | t }}</span>
+        </button>
+      </div>
+    </div>
+
+    <!-- Step 2: name, phone, password -->
+    <div class="card mb-3">
+      <div class="card-body p-4 d-grid gap-3">
+        @if (isOrganisation()) {
+          <div>
+            <label class="form-label" for="organisationName">{{ 'register.organisationName' | t }}</label>
+            <input id="organisationName" class="form-control" formControlName="organisationName" autocomplete="organization" />
+            <app-field-error [control]="form.controls.organisationName" message="register.organisationNameRequired"
+                             [server]="serverErrors()['organisationName']" />
+          </div>
+        }
+        <div>
+          <label class="form-label" for="fullName">{{ 'register.fullName' | t }}</label>
+          <input id="fullName" class="form-control" formControlName="fullName" autocomplete="name" />
+          <app-field-error [control]="form.controls.fullName" message="register.fullNameRequired"
+                           [server]="serverErrors()['fullName']" />
+        </div>
+        <div>
+          <label class="form-label" for="phone">{{ 'register.phone' | t }}</label>
+          <input id="phone" class="form-control" type="tel" inputmode="tel" autocomplete="tel"
+                 placeholder="98765 43210" formControlName="phone" />
+          <div class="form-text">{{ 'register.phoneHelp' | t }}</div>
+          <app-field-error [control]="form.controls.phone" message="register.phoneInvalid" [server]="serverErrors()['phone']" />
+        </div>
+        <div>
+          <label class="form-label" for="email">
+            {{ 'register.email' | t }} <span class="text-secondary fw-normal">({{ 'common.optional' | t }})</span>
+          </label>
+          <input id="email" class="form-control" type="email" autocomplete="email" formControlName="email" />
+          <app-field-error [control]="form.controls.email" message="register.emailInvalid" [server]="serverErrors()['email']" />
+        </div>
+        <div>
+          <label class="form-label" for="password">{{ 'register.password' | t }}</label>
+          <input id="password" class="form-control" type="password" autocomplete="new-password" formControlName="password" />
+          <div class="form-text">{{ 'register.passwordHelp' | t }}</div>
+          <app-field-error [control]="form.controls.password" message="register.passwordInvalid" [server]="serverErrors()['password']" />
+        </div>
+      </div>
+    </div>
+
+    <!-- Step 3: where -->
+    <div class="card mb-4">
+      <div class="card-body p-4">
+        <h2 class="h5 fw-bold mb-1">{{ 'register.whereTitle' | t }}</h2>
+        <p class="text-secondary small mb-3">{{ 'register.whereText' | t }}</p>
+        <app-address-fields [group]="form" [serverErrors]="serverErrors()" [addressRequired]="isOrganisation()"
+                            [addressHelp]="isOrganisation() ? 'location.addressHelpOrganisation' : 'location.addressHelpIndividual'" />
+        @if (!isOrganisation()) {
+          <div class="form-check mt-3">
+            <input id="showFullAddress" class="form-check-input" type="checkbox" formControlName="showFullAddress" />
+            <label class="form-check-label" for="showFullAddress">{{ 'location.showFullAddress' | t }}</label>
+          </div>
+        }
+      </div>
+    </div>
+
+    @if (error()) {
+      <div class="alert alert-danger" role="alert">{{ error() }}</div>
+    }
+
+    <button type="submit" class="btn btn-primary btn-lg w-100" [disabled]="working()">
+      {{ (working() ? 'register.working' : 'register.submit') | t }}
+    </button>
+
+    <p class="text-center mt-4">
+      {{ 'register.haveAccount' | t }}
+      <a routerLink="/login" class="fw-semibold">{{ 'register.loginLink' | t }}</a>
+    </p>
+  </form>
+</div>

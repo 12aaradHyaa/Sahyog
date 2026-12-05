@@ -142,9 +142,12 @@ Standalone components (no NgModules), signals for state, reactive forms, Bootstr
 | `app/core/reference-data.service.ts` | States, districts, categories, downloaded once and cached. |
 | `app/core/toast.service.ts` | Short success/error pop-ups. |
 | `app/i18n/en.ts`, `translation.service.ts` | All interface text and the `t` pipe (`{{ 'nav.findHelp' \| t }}`). Hindi = one more dictionary. |
-| `app/shared/` | Small reusable pieces (status badge). |
+| `app/shared/` | Small reusable pieces: `location-fields` (state + district dropdowns that reload districts), `address-fields` (location + area + PIN + address), `field-error` (red message under a field: server message first, then our own), `account-notice` (organisation waiting / rejected), `status-badge`, `phone` pipe. |
+| `app/features/auth/` | `login`, `register` (person or organisation), `profile` (edit details, change password). |
 | `app/features/` | One folder per area: home, auth, find-help, give-help, requests, admin. |
 | `src/styles.css` | Sahyog colours and mobile-friendly sizes on top of Bootstrap. |
+
+Angular 22 redraws a component only when one of its signals or inputs changes (OnPush by default). That is why screen state (loading, errors, lists) is kept in signals, and `field-error` copies its form control state into a signal.
 
 The frontend never re-implements business rules: request buttons come from the API's `allowedActions`, and contact details are shown only when the API sends them.
 

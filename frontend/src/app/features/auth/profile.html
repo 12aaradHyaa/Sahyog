@@ -1,0 +1,91 @@
+@if (auth.user(); as user) {
+  <div class="narrow">
+    <!-- Who I am -->
+    <div class="d-flex align-items-center gap-3 mb-3">
+      <span class="icon-circle"><i class="bi" [class.bi-building]="isOrganisation()" [class.bi-person]="!isOrganisation()"></i></span>
+      <div>
+        <h1 class="page-title mb-0">
+          {{ user.displayName }}
+          @if (user.organisationStatus === 'Verified') {
+            <span class="badge text-bg-success fs-6 align-middle"><i class="bi bi-patch-check-fill"></i> {{ 'common.verified' | t }}</span>
+          }
+        </h1>
+        <div class="text-secondary">{{ user.phone | phone }} · {{ 'profile.memberSince' | t: { date: (user.createdAt | date: 'MMM y') ?? '' } }}</div>
+      </div>
+    </div>
+
+    <app-account-notice />
+
+    <!-- Edit details -->
+    <form class="card mb-4" [formGroup]="form" (ngSubmit)="save()" novalidate>
+      <div class="card-body p-4">
+        <h2 class="h5 fw-bold mb-3">{{ 'profile.details' | t }}</h2>
+        <div class="d-grid gap-3 mb-3">
+          @if (isOrganisation()) {
+            <div>
+              <label class="form-label" for="organisationName">{{ 'register.organisationName' | t }}</label>
+              <input id="organisationName" class="form-control" formControlName="organisationName" />
+              <app-field-error [control]="form.controls.organisationName" message="register.organisationNameRequired"
+                               [server]="serverErrors()['organisationName']" />
+            </div>
+          }
+          <div>
+            <label class="form-label" for="fullName">{{ 'register.fullName' | t }}</label>
+            <input id="fullName" class="form-control" formControlName="fullName" autocomplete="name" />
+            <app-field-error [control]="form.controls.fullName" message="register.fullNameRequired" [server]="serverErrors()['fullName']" />
+          </div>
+          <div>
+            <label class="form-label" for="email">
+              {{ 'register.email' | t }} <span class="text-secondary fw-normal">({{ 'common.optional' | t }})</span>
+            </label>
+            <input id="email" class="form-control" type="email" formControlName="email" autocomplete="email" />
+            <app-field-error [control]="form.controls.email" message="register.emailInvalid" [server]="serverErrors()['email']" />
+          </div>
+          <div class="form-text mt-0"><i class="bi bi-info-circle"></i> {{ 'profile.phoneNote' | t }}</div>
+        </div>
+
+        <app-address-fields [group]="form" [serverErrors]="serverErrors()" [addressRequired]="isOrganisation()"
+                            [addressHelp]="isOrganisation() ? 'location.addressHelpOrganisation' : 'location.addressHelpIndividual'" />
+        @if (!isOrganisation()) {
+          <div class="form-check mt-3">
+            <input id="showFullAddress" class="form-check-input" type="checkbox" formControlName="showFullAddress" />
+            <label class="form-check-label" for="showFullAddress">{{ 'location.showFullAddress' | t }}</label>
+          </div>
+        }
+
+        @if (error()) {
+          <div class="alert alert-danger mt-3 mb-0" role="alert">{{ error() }}</div>
+        }
+        <button type="submit" class="btn btn-primary w-100 mt-4" [disabled]="saving()">{{ 'common.save' | t }}</button>
+      </div>
+    </form>
+
+    <!-- Change password -->
+    <form class="card" [formGroup]="passwordForm" (ngSubmit)="changePassword()" novalidate>
+      <div class="card-body p-4 d-grid gap-3">
+        <h2 class="h5 fw-bold mb-0">{{ 'profile.passwordTitle' | t }}</h2>
+        <div>
+          <label class="form-label" for="currentPassword">{{ 'profile.currentPassword' | t }}</label>
+          <input id="currentPassword" class="form-control" type="password" autocomplete="current-password" formControlName="currentPassword" />
+          <app-field-error [control]="passwordForm.controls.currentPassword" message="profile.currentPasswordRequired" />
+        </div>
+        <div>
+          <label class="form-label" for="newPassword">{{ 'profile.newPassword' | t }}</label>
+          <input id="newPassword" class="form-control" type="password" autocomplete="new-password" formControlName="newPassword" />
+          <div class="form-text">{{ 'register.passwordHelp' | t }}</div>
+          <app-field-error [control]="passwordForm.controls.newPassword" message="register.passwordInvalid" />
+        </div>
+        @if (passwordError()) {
+          <div class="alert alert-danger mb-0" role="alert">{{ passwordError() }}</div>
+        }
+        <button type="submit" class="btn btn-outline-primary w-100" [disabled]="changingPassword()">
+          {{ 'profile.changePassword' | t }}
+        </button>
+      </div>
+    </form>
+
+    <button type="button" class="btn btn-link text-danger w-100 mt-3 d-md-none" (click)="auth.logout()">
+      <i class="bi bi-box-arrow-right"></i> {{ 'nav.logout' | t }}
+    </button>
+  </div>
+}

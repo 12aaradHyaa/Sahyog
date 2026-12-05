@@ -15,8 +15,9 @@ Deadline: **2026-12-09**.
 | Background job (expire / unconfirmed) | Done | Unit tested |
 | API Dockerfile | Written | Not built yet (Docker not installed locally) |
 | Frontend scaffold and core (Angular 22, Bootstrap, auth, interceptor, guards, translations, app shell, home) | Done | 2026-12-05 |
-| Frontend: login, register, profile | Next | |
-| Frontend: Find Help, Give Help, requests, admin | Pending | |
+| Frontend: login, register, profile | Done | 2026-12-05, checked in a headless browser |
+| Frontend: Find Help (search, details, ask for an item) | Next | |
+| Frontend: Give Help, requests, admin | Pending | |
 | Frontend Dockerfile + docker-compose | Pending | |
 | Health awareness corner | Optional | Only if time permits |
 | Deployment | Waiting | Needs the user's hosting instructions (free only) |
