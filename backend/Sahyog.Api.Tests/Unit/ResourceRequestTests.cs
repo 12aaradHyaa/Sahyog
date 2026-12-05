@@ -44,6 +44,13 @@ public class ResourceRequestTests
         Assert.Throws<BusinessRuleException>(() => ResourceRequest.Create(Listing(10), Asker, qty, null, T0));
 
     [Fact]
+    public void Asking_when_nothing_is_left_says_it_has_all_been_given_away()
+    {
+        var error = Assert.Throws<BusinessRuleException>(() => ResourceRequest.Create(Listing(0), Asker, 1, null, T0));
+        Assert.Equal("Sorry, this item has all been given away.", error.Message);
+    }
+
+    [Fact]
     public void Cannot_ask_for_inactive_listing()
     {
         var listing = Listing();

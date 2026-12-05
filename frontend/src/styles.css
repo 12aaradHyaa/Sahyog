@@ -241,3 +241,23 @@ textarea.form-control {
   margin-left: auto;
   margin-right: auto;
 }
+
+/* "Available now" box on the item page */
+.availability {
+  background: var(--sahyog-green-light);
+}
+
+/* Quantity box with - and + buttons: wide enough for thumbs */
+.quantity .btn {
+  width: 56px;
+}
+
+.quantity input::-webkit-outer-spin-button,
+.quantity input::-webkit-inner-spin-button {
+  -webkit-appearance: none;
+  margin: 0;
+}
+
+.quantity input[type='number'] {
+  -moz-appearance: textfield;
+}

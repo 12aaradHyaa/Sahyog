@@ -1,0 +1,108 @@
+<h1 class="page-title">{{ 'find.title' | t }}</h1>
+<p class="text-secondary">{{ 'find.subtitle' | t }}</p>
+
+<form [formGroup]="form" (ngSubmit)="search()" novalidate class="mb-3">
+  <!-- Search box -->
+  <div class="input-group input-group-lg mb-2">
+    <span class="input-group-text bg-white"><i class="bi bi-search"></i></span>
+    <input type="search" class="form-control" formControlName="search" enterkeyhint="search"
+           [attr.aria-label]="'find.searchLabel' | t" [placeholder]="'find.searchPlaceholder' | t" />
+    <button type="submit" class="btn btn-primary px-4">{{ 'find.searchButton' | t }}</button>
+  </div>
+
+  <!-- Category chips -->
+  <div class="chips mb-2" role="group" [attr.aria-label]="'find.category' | t">
+    <button type="button" class="btn btn-sm"
+            [class.btn-primary]="!applied().categoryId" [class.btn-outline-secondary]="applied().categoryId"
+            (click)="chooseCategory(null)">{{ 'find.allCategories' | t }}</button>
+    @for (category of categories$ | async; track category.id) {
+      <button type="button" class="btn btn-sm"
+              [class.btn-primary]="applied().categoryId === category.id"
+              [class.btn-outline-secondary]="applied().categoryId !== category.id"
+              (click)="chooseCategory(category.id)">
+        <i class="bi" [class]="'bi-' + category.icon"></i> {{ category.name }}
+      </button>
+    }
+  </div>
+
+  <!-- Location filters, folded away until needed -->
+  <div class="d-flex flex-wrap align-items-center gap-2">
+    <button type="button" class="btn btn-sm btn-light border" (click)="showFilters.set(!showFilters())"
+            [attr.aria-expanded]="showFilters()">
+      <i class="bi bi-sliders"></i> {{ 'find.locationFilters' | t }}
+      @if (locationFilterCount() > 0) {
+        <span class="badge text-bg-primary ms-1">{{ locationFilterCount() }}</span>
+      }
+    </button>
+    <span class="small text-secondary">
+      @if (isMyDistrict()) {
+        <i class="bi bi-geo-alt-fill text-primary"></i> {{ 'find.inMyDistrict' | t: { district: auth.user()!.districtName } }}
+      } @else if (locationFilterCount() === 0) {
+        <i class="bi bi-globe-asia-australia"></i> {{ 'find.everywhere' | t }}
+      }
+    </span>
+  </div>
+
+  @if (showFilters()) {
+    <div class="card mt-2">
+      <div class="card-body">
+        <app-location-fields [group]="form" [allowAny]="true" idPrefix="filter-" />
+        <div class="row g-3 mt-0 align-items-end">
+          <div class="col-12 col-sm-6">
+            <label class="form-label" for="filterPin">{{ 'location.pinCode' | t }}
+              <span class="text-secondary fw-normal">({{ 'common.optional' | t }})</span></label>
+            <input id="filterPin" class="form-control" formControlName="pinCode" inputmode="numeric" maxlength="6" />
+            @if (form.controls.pinCode.invalid && form.controls.pinCode.touched) {
+              <div class="text-danger small mt-1">{{ 'location.pinCodeInvalid' | t }}</div>
+            }
+          </div>
+          <div class="col-12 col-sm-6">
+            <button type="submit" class="btn btn-primary w-100">{{ 'find.applyFilters' | t }}</button>
+          </div>
+        </div>
+      </div>
+    </div>
+  }
+</form>
+
+<!-- Results -->
+@if (error()) {
+  <div class="alert alert-danger d-flex flex-wrap align-items-center gap-2" role="alert">
+    <span class="me-auto">{{ error() }}</span>
+    <button type="button" class="btn btn-sm btn-outline-danger" (click)="retry()">{{ 'common.tryAgain' | t }}</button>
+  </div>
+}
+
+@if (loading() && results().length === 0) {
+  <div class="text-center py-5 text-secondary" role="status">
+    <div class="spinner-border text-primary mb-2"></div>
+    <div>{{ 'common.loading' | t }}</div>
+  </div>
+} @else if (!error() && results().length === 0) {
+  <div class="card">
+    <div class="card-body text-center py-5">
+      <i class="bi bi-search display-6 text-secondary"></i>
+      <h2 class="h5 fw-bold mt-3">{{ 'find.noResults' | t }}</h2>
+      <p class="text-secondary">{{ 'find.noResultsText' | t }}</p>
+      @if (locationFilterCount() > 0) {
+        <button type="button" class="btn btn-outline-primary" (click)="searchEverywhere()">{{ 'find.searchEverywhere' | t }}</button>
+      }
+    </div>
+  </div>
+} @else if (results().length > 0) {
+  <p class="small text-secondary mb-2" aria-live="polite">{{ (totalCount() === 1 ? 'find.resultCountOne' : 'find.resultCount') | t: { count: totalCount() } }}</p>
+  <div class="row g-3" [class.opacity-50]="loading() && page === 1">
+    @for (item of results(); track item.id) {
+      <div class="col-12 col-md-6 col-lg-4">
+        <app-resource-card [resource]="item" />
+      </div>
+    }
+  </div>
+  @if (hasMore()) {
+    <div class="text-center mt-4">
+      <button type="button" class="btn btn-outline-primary px-5" [disabled]="loading()" (click)="loadMore()">
+        {{ (loading() ? 'common.loading' : 'common.loadMore') | t }}
+      </button>
+    </div>
+  }
+}

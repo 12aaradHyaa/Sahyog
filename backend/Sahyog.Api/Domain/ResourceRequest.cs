@@ -44,6 +44,8 @@ public class ResourceRequest
             throw new BusinessRuleException("You cannot ask for your own item.");
         if (quantity < 1)
             throw new BusinessRuleException("Please ask for at least 1.");
+        if (resource.QuantityAvailable == 0)
+            throw new BusinessRuleException("Sorry, this item has all been given away.");
         if (quantity > resource.QuantityAvailable)
             throw new BusinessRuleException(
                 $"Only {resource.QuantityAvailable} {resource.Unit} available. Please ask for {resource.QuantityAvailable} or less.");

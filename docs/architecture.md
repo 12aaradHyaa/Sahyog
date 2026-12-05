@@ -85,6 +85,10 @@ EF Core is an ORM: we write C# classes and LINQ queries, and EF Core writes the 
 **Find Help (search)**
 `GET /api/resources?search=rice&districtId=42` -> `ResourceService.SearchAsync`: start with active listings of allowed members, add each filter that was given, newest first, one page. `ToDto` removes phone/address for visitors.
 
+**Find Help screen** (`features/find-help`)
+`FindHelp.ngOnInit` takes the saved filters (first time: the member's own state and district) -> `ResourceService.search` -> `GET /api/resources?districtId=..&page=1&pageSize=12`. "Search", a category chip or "Show items" calls `search()`, which saves the filters and loads page 1 again; "Show more" loads the next page and adds it below. Loading, empty ("Nothing found yet" + "Search all places") and error ("Try again") states are shown.
+`ResourceDetails` loads `GET /api/resources/{id}` and decides which box to show from the API's answer: `isMine` -> "This is your listing", `myOpenRequestId` -> "You have asked" + link, visitor -> "Log in to ask", `canParticipate=false` -> organisation notice, otherwise the request form. The phone, Call/WhatsApp buttons and address appear only when the API sent them (`contactHidden=false`). The quantity box only allows 1..available; the API checks again, and if it refuses (for example someone else got the last items) its message is shown and the page reloads the latest quantity.
+
 **Ask for an item**
 `POST /api/requests` -> `RequestService.CreateAsync`: participant check -> listing exists -> no open request already -> fewer than 5 pending -> `ResourceRequest.Create` (quantity and own-item rules, first history row) -> save.
 
@@ -144,6 +148,8 @@ Standalone components (no NgModules), signals for state, reactive forms, Bootstr
 | `app/i18n/en.ts`, `translation.service.ts` | All interface text and the `t` pipe (`{{ 'nav.findHelp' \| t }}`). Hindi = one more dictionary. |
 | `app/shared/` | Small reusable pieces: `location-fields` (state + district dropdowns that reload districts), `address-fields` (location + area + PIN + address), `field-error` (red message under a field: server message first, then our own), `account-notice` (organisation waiting / rejected), `status-badge`, `phone` pipe. |
 | `app/features/auth/` | `login`, `register` (person or organisation), `profile` (edit details, change password). |
+| `app/features/find-help/` | `find-help` (search box, category chips, location filters, results with "Show more"), `resource-details` (item, giver contact, "Ask for this item" form), `find-help-filters` (remembers the last search; starts with the member's district). |
+| `app/core/resource.service.ts`, `request.service.ts` | One method per API endpoint for listings and requests. |
 | `app/features/` | One folder per area: home, auth, find-help, give-help, requests, admin. |
 | `src/styles.css` | Sahyog colours and mobile-friendly sizes on top of Bootstrap. |
 

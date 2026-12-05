@@ -6,7 +6,7 @@ dotnet test backend/Sahyog.slnx
 ```
 Needs SQL Server at `.\SQLEXPRESS`. The integration tests create and reset a separate database **`Sahyog_Tests`** (never `Sahyog`). To use another server set `SAHYOG_TEST_CONNECTION`.
 
-## Automated tests (backend): 52 passing (2026-12-04)
+## Automated tests (backend): 53 passing (2026-12-05)
 
 **Unit tests** (`Sahyog.Api.Tests/Unit`, no database)
 - `ResourceRequestTests`: every request status change, quantity reserve/restore, invalid transitions, 7-day Unconfirmed, late confirmation recorded in history, 14-day Expiry, closing a listing, admin resolve/cancel, `allowedActions` for each role.
@@ -30,8 +30,16 @@ Run inside `frontend/`: `npm test -- --watch=false` (Vitest).
 - `core/errors.spec.ts`: API problem details become friendly messages; field names map to form controls.
 - `i18n/translation.service.spec.ts`: text lookup, `{name}` filling, missing keys.
 - `shared/phone.pipe.spec.ts`: phone display format.
+- `features/find-help/find-help-filters.spec.ts`: visitors start with no location, members with their own district; last search remembered, reset for a different member.
+- `shared/time-ago.pipe.spec.ts`: today / yesterday / days ago / date.
 
 ## Manual checks done
+- 2026-12-05: Find Help driven in headless Edge with real listings created through the API by a test giver ("Test Meera Joshi", 4 in Pune, 1 in Mumbai):
+  - Visitor: 5 items "from everywhere"; item page shows no phone, "Log in to see the phone number", login link returns to the item.
+  - Member in Pune: starts with 4 items "in Pune (your district)"; "rice" -> 1; Clothes in Pune -> empty state; "Search all places" -> the Mumbai item; phone, Call/WhatsApp and the shared address shown.
+  - Quantity 7 of 6 and 0 rejected on screen; + button works; request sent -> "You have asked for this item", quantity unchanged (only reserved on approval).
+  - Quantity taken by someone else while the page was open: the API's message is shown and the page updates to 0 / "not available"; the item leaves search.
+  - Unknown item id -> "This item could not be found." with Try again / Search other items. Giver viewing own item -> "This is your listing" with the pending count, no Call button.
 - 2026-12-05: Auth screens driven in headless Edge (phone width) against the local API: empty register form shows 7 field messages; register a person (districts load for the chosen state, welcome message, home); profile edit saves; wrong password shows the API message; login with "+91-" format works; login page redirects when already logged in; organisation registration requires name + address and then shows "being checked". Test accounts are named "Test ...".
 - 2026-12-05: Frontend dev server with the API: `/api/ping` and `/api/categories` reached through the proxy; home page checked in headless Edge at desktop and narrow (phone) widths.
 - 2026-12-04: API started against local `Sahyog`; seeding created 36 states/UTs, 776 districts, 10 categories, admin. Ping, states, districts, categories, admin login and admin summary checked; wrong password -> 400; anonymous admin call -> 401.

@@ -1,0 +1,157 @@
+<a routerLink="/find" class="btn btn-link px-0 mb-2"><i class="bi bi-arrow-left"></i> {{ 'details.back' | t }}</a>
+
+@if (loading()) {
+  <div class="text-center py-5 text-secondary" role="status">
+    <div class="spinner-border text-primary mb-2"></div>
+    <div>{{ 'common.loading' | t }}</div>
+  </div>
+} @else if (loadError()) {
+  <div class="card">
+    <div class="card-body text-center py-5">
+      <i class="bi bi-box2 display-6 text-secondary"></i>
+      <p class="fs-5 mt-3">{{ loadError() }}</p>
+      <button type="button" class="btn btn-outline-primary me-2" (click)="load()">{{ 'common.tryAgain' | t }}</button>
+      <a routerLink="/find" class="btn btn-primary">{{ 'details.searchOther' | t }}</a>
+    </div>
+  </div>
+} @else if (resource(); as r) {
+  <div class="row g-4">
+    <!-- Left: the item -->
+    <div class="col-12 col-lg-7">
+      <div class="card">
+        <div class="card-body p-4">
+          <div class="d-flex gap-3 align-items-start mb-3">
+            <span class="icon-circle"><i class="bi" [class]="'bi-' + r.categoryIcon"></i></span>
+            <div>
+              <div class="small text-secondary">{{ r.categoryName }}</div>
+              <h1 class="page-title">{{ r.title }}</h1>
+            </div>
+          </div>
+
+          @if (!r.isActive) {
+            <div class="alert alert-secondary">
+              {{ 'details.closed' | t }}
+              @if (r.deactivationNote) {
+                <div class="small">{{ r.deactivationNote }}</div>
+              }
+            </div>
+          }
+
+          <div class="availability rounded-3 p-3 mb-3">
+            <div class="small text-secondary">{{ 'details.availableNow' | t }}</div>
+            <div class="fs-3 fw-bold text-primary">{{ r.quantityAvailable }} {{ r.unit }}</div>
+          </div>
+
+          @if (r.description) {
+            <p class="mb-3" style="white-space: pre-line">{{ r.description }}</p>
+          }
+
+          <dl class="row mb-0 small">
+            <dt class="col-4 text-secondary fw-normal">{{ 'details.where' | t }}</dt>
+            <dd class="col-8">{{ r.area }}, {{ r.districtName }}, {{ r.stateName }}</dd>
+            <dt class="col-4 text-secondary fw-normal">{{ 'location.pinCode' | t }}</dt>
+            <dd class="col-8">{{ r.pinCode }}</dd>
+            <dt class="col-4 text-secondary fw-normal">{{ 'details.listed' | t }}</dt>
+            <dd class="col-8 mb-0">{{ r.createdAt | date: 'd MMM y' }}</dd>
+          </dl>
+        </div>
+      </div>
+    </div>
+
+    <!-- Right: who gives it and how to ask -->
+    <div class="col-12 col-lg-5 d-grid gap-3 align-content-start">
+      <div class="card">
+        <div class="card-body p-4">
+          <h2 class="h6 text-secondary mb-2">{{ 'details.givenBy' | t }}</h2>
+          <div class="d-flex align-items-center gap-2 mb-2">
+            <i class="bi fs-4" [class]="r.provider.isOrganisation ? 'bi-building' : 'bi-person'"></i>
+            <span class="fw-bold fs-5">{{ r.provider.displayName }}</span>
+            @if (r.provider.isVerified) {
+              <span class="badge text-bg-success"><i class="bi bi-patch-check-fill"></i> {{ 'common.verified' | t }}</span>
+            }
+          </div>
+
+          <!-- The API only sends the phone and address when the viewer may see them. -->
+          @if (r.contactHidden) {
+            <p class="text-secondary small mb-2"><i class="bi bi-lock"></i> {{ 'details.loginForContact' | t }}</p>
+            <a routerLink="/login" [queryParams]="loginLink()" class="btn btn-outline-primary w-100">{{ 'nav.login' | t }}</a>
+          } @else {
+            @if (r.provider.phone; as phone) {
+              <div class="mb-2"><i class="bi bi-telephone"></i> {{ phone | phone }}</div>
+              @if (!r.isMine) {
+                <div class="d-flex gap-2 mb-2">
+                  <a class="btn btn-primary flex-fill" [href]="'tel:' + phone"><i class="bi bi-telephone-fill"></i> {{ 'details.call' | t }}</a>
+                  <a class="btn btn-outline-success flex-fill" [href]="whatsAppLink(phone)" target="_blank" rel="noopener">
+                    <i class="bi bi-whatsapp"></i> WhatsApp
+                  </a>
+                </div>
+              }
+            }
+            @if (r.provider.addressLine) {
+              <div class="small"><i class="bi bi-geo-alt"></i> {{ r.provider.addressLine }}</div>
+            } @else {
+              <div class="small text-secondary">{{ 'details.addressPrivate' | t }}</div>
+            }
+          }
+        </div>
+      </div>
+
+      <!-- Ask for this item. Which box shows depends on what the API told us about this viewer. -->
+      <div class="card">
+        <div class="card-body p-4">
+          <!-- The API's answer when a request could not be sent (shown above whichever box follows) -->
+          @if (requestError()) {
+            <div class="alert alert-danger" role="alert">{{ requestError() }}</div>
+          }
+          @if (r.isMine) {
+            <h2 class="h5 fw-bold">{{ 'details.yourListing' | t }}</h2>
+            <p class="text-secondary mb-0">{{ (r.pendingRequestCount === 1 ? 'details.pendingCountOne' : 'details.pendingCount') | t: { count: r.pendingRequestCount ?? 0 } }}</p>
+          } @else if (r.myOpenRequestId) {
+            <h2 class="h5 fw-bold"><i class="bi bi-check-circle-fill text-success"></i> {{ 'details.alreadyAsked' | t }}</h2>
+            <p class="text-secondary">{{ 'details.alreadyAskedText' | t }}</p>
+            <a [routerLink]="['/requests', r.myOpenRequestId]" class="btn btn-primary w-100">{{ 'details.seeMyRequest' | t }}</a>
+          } @else if (!auth.isLoggedIn()) {
+            <h2 class="h5 fw-bold">{{ 'details.askTitle' | t }}</h2>
+            <p class="text-secondary">{{ 'details.loginToAsk' | t }}</p>
+            <a routerLink="/login" [queryParams]="loginLink()" class="btn btn-primary w-100 mb-2">{{ 'nav.login' | t }}</a>
+            <a routerLink="/register" class="btn btn-outline-primary w-100">{{ 'nav.register' | t }}</a>
+          } @else if (!auth.user()!.canParticipate) {
+            <app-account-notice />
+          } @else if (!r.isActive || r.quantityAvailable === 0) {
+            <p class="text-secondary mb-0">{{ 'details.notAvailable' | t }}</p>
+          } @else {
+            <form [formGroup]="requestForm" (ngSubmit)="sendRequest()" novalidate>
+              <h2 class="h5 fw-bold mb-3">{{ 'details.askTitle' | t }}</h2>
+
+              <label class="form-label" for="quantity">{{ 'details.howMany' | t: { unit: r.unit } }}</label>
+              <div class="input-group mb-1 quantity">
+                <button type="button" class="btn btn-outline-secondary" (click)="changeQuantity(-1)"
+                        [attr.aria-label]="'details.less' | t"><i class="bi bi-dash-lg"></i></button>
+                <input id="quantity" type="number" class="form-control text-center fs-5" formControlName="quantity"
+                       inputmode="numeric" min="1" [max]="r.quantityAvailable" />
+                <button type="button" class="btn btn-outline-secondary" (click)="changeQuantity(1)"
+                        [attr.aria-label]="'details.more' | t"><i class="bi bi-plus-lg"></i></button>
+              </div>
+              @if (requestForm.controls.quantity.invalid && requestForm.controls.quantity.touched) {
+                <div class="text-danger small">{{ 'details.quantityInvalid' | t: { max: r.quantityAvailable, unit: r.unit } }}</div>
+              } @else {
+                <div class="form-text">{{ 'details.maxHint' | t: { max: r.quantityAvailable, unit: r.unit } }}</div>
+              }
+
+              <label class="form-label mt-3" for="message">
+                {{ 'details.message' | t }} <span class="text-secondary fw-normal">({{ 'common.optional' | t }})</span>
+              </label>
+              <textarea id="message" class="form-control" rows="3" maxlength="500" formControlName="message"
+                        [placeholder]="'details.messagePlaceholder' | t"></textarea>
+
+              <button type="submit" class="btn btn-accent btn-lg w-100 mt-3" [disabled]="sending()">
+                {{ (sending() ? 'details.sending' : 'details.send') | t }}
+              </button>
+              <p class="small text-secondary mt-2 mb-0">{{ 'details.whatNext' | t }}</p>
+            </form>
+          }
+        </div>
+      </div>
+    </div>
+  </div>
+}

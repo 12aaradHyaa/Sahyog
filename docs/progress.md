@@ -16,8 +16,9 @@ Deadline: **2026-12-09**.
 | API Dockerfile | Written | Not built yet (Docker not installed locally) |
 | Frontend scaffold and core (Angular 22, Bootstrap, auth, interceptor, guards, translations, app shell, home) | Done | 2026-12-05 |
 | Frontend: login, register, profile | Done | 2026-12-05, checked in a headless browser |
-| Frontend: Find Help (search, details, ask for an item) | Next | |
-| Frontend: Give Help, requests, admin | Pending | |
+| Frontend: Find Help (search, details, ask for an item) | Done | 2026-12-05, checked in a headless browser with real API data |
+| Frontend: Give Help (my listings, create/edit/close, incoming requests) | Next | |
+| Frontend: My Requests (request details, actions, history), admin | Pending | |
 | Frontend Dockerfile + docker-compose | Pending | |
 | Health awareness corner | Optional | Only if time permits |
 | Deployment | Waiting | Needs the user's hosting instructions (free only) |
@@ -38,4 +39,7 @@ Deadline: **2026-12-09**.
 - 2026-12-04: No schema changes or migrations without asking the user first.
 - 2026-12-05: Angular 22.3 (CLI through npx, no global install) works on Node 26; no Node change needed.
 - 2026-12-05: The frontend always calls relative `/api/...` URLs. In development `ng serve` forwards them to the API (`proxy.conf.json`), in Docker the web server will do the same, so there are no environment files.
+- 2026-12-05: Find Help starts with the member's own district (visitors see everywhere); filters are remembered while the app is open (`FindHelpFilters`), not in the address bar.
+- 2026-12-05: After sending a request the member stays on the item page, which then shows "You have asked for this item" (from the API's `myOpenRequestId`).
+- 2026-12-05: Backend message when an item has 0 left changed to "Sorry, this item has all been given away." (was "Only 0 ... available"). No rule change.
 - 2026-12-05: Frontend uses standalone components, signals for state, reactive forms, and a simple translation pipe (`| t`) instead of a translation library.
