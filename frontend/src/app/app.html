@@ -1,0 +1,80 @@
+<!-- Top bar -->
+<header class="navbar navbar-expand-md bg-white border-bottom sticky-top">
+  <div class="container">
+    <a class="navbar-brand d-flex align-items-center gap-2" routerLink="/">
+      <span class="brand-mark"><i class="bi bi-people-fill"></i></span>
+      <span class="fw-bold">{{ 'app.name' | t }}</span>
+    </a>
+
+    <!-- Desktop links (on phones the bottom bar is used instead) -->
+    <nav class="d-none d-md-flex gap-1 me-auto ms-3">
+      <a class="nav-link px-3" routerLink="/find" routerLinkActive="active">{{ 'nav.findHelp' | t }}</a>
+      <a class="nav-link px-3" routerLink="/give" routerLinkActive="active">{{ 'nav.giveHelp' | t }}</a>
+      @if (auth.isLoggedIn()) {
+        <a class="nav-link px-3" routerLink="/requests" routerLinkActive="active">{{ 'nav.myRequests' | t }}</a>
+      }
+      @if (auth.isAdmin()) {
+        <a class="nav-link px-3" routerLink="/admin" routerLinkActive="active">{{ 'nav.admin' | t }}</a>
+      }
+    </nav>
+
+    <div class="d-flex align-items-center gap-2 ms-auto">
+      @if (auth.user(); as user) {
+        <a class="btn btn-light d-none d-md-inline-flex align-items-center gap-2" routerLink="/profile">
+          <i class="bi bi-person-circle"></i>{{ user.displayName }}
+        </a>
+        @if (auth.isAdmin()) {
+          <a class="btn btn-outline-primary btn-sm d-md-none" routerLink="/admin">{{ 'nav.admin' | t }}</a>
+        }
+        <button type="button" class="btn btn-outline-secondary btn-sm" (click)="auth.logout()">
+          {{ 'nav.logout' | t }}
+        </button>
+      } @else {
+        <a class="btn btn-outline-primary" routerLink="/login">{{ 'nav.login' | t }}</a>
+        <a class="btn btn-primary d-none d-sm-inline-block" routerLink="/register">{{ 'nav.register' | t }}</a>
+      }
+    </div>
+  </div>
+</header>
+
+<main class="container py-3 py-md-4 page">
+  <router-outlet />
+</main>
+
+<!-- Bottom tab bar, phones only -->
+<nav class="bottom-nav d-md-none">
+  <a routerLink="/find" routerLinkActive="active">
+    <i class="bi bi-search"></i><span>{{ 'nav.findHelp' | t }}</span>
+  </a>
+  <a routerLink="/give" routerLinkActive="active">
+    <i class="bi bi-gift"></i><span>{{ 'nav.giveHelp' | t }}</span>
+  </a>
+  <a routerLink="/requests" routerLinkActive="active">
+    <i class="bi bi-inbox"></i><span>{{ 'nav.myRequests' | t }}</span>
+  </a>
+  @if (auth.isLoggedIn()) {
+    <a routerLink="/profile" routerLinkActive="active">
+      <i class="bi bi-person-circle"></i><span>{{ 'nav.profile' | t }}</span>
+    </a>
+  } @else {
+    <a routerLink="/login" routerLinkActive="active">
+      <i class="bi bi-box-arrow-in-right"></i><span>{{ 'nav.login' | t }}</span>
+    </a>
+  }
+</nav>
+
+<!-- Pop-up messages -->
+<div class="toast-area" aria-live="polite">
+  @for (item of toast.toasts(); track item.id) {
+    <div class="toast show align-items-center border-0"
+         [class.text-bg-success]="item.kind === 'success'"
+         [class.text-bg-danger]="item.kind === 'error'"
+         role="status">
+      <div class="d-flex">
+        <div class="toast-body fs-6">{{ item.text }}</div>
+        <button type="button" class="btn-close btn-close-white me-2 m-auto"
+                [attr.aria-label]="'common.close' | t" (click)="toast.dismiss(item.id)"></button>
+      </div>
+    </div>
+  }
+</div>

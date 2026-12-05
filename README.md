@@ -20,7 +20,7 @@ People who want to help often don't know who needs what, and people in need don'
 ## Technology
 | Part | Technology |
 |---|---|
-| Frontend | Angular, TypeScript, Bootstrap 5 *(in progress)* |
+| Frontend | Angular 22, TypeScript, Bootstrap 5 *(in progress)* |
 | Backend | ASP.NET Core Web API, C#, .NET 10 |
 | Database | SQL Server 2025 Express, Entity Framework Core 10 |
 | Auth | ASP.NET Core Identity (password hashing) + JWT |
@@ -33,7 +33,7 @@ Sahyog_hackathon/
     Sahyog.slnx              solution file
     Sahyog.Api/              the Web API (see docs/architecture.md)
     Sahyog.Api.Tests/        unit + integration tests
-  frontend/                  Angular app (coming next)
+  frontend/                  Angular app (see docs/architecture.md)
   docs/                      requirements, architecture, database, API, testing, progress
   dotnet-tools.json          pins the EF Core command-line tool
   CLAUDE.md                  instructions for Claude Code
@@ -76,6 +76,17 @@ On first start the API adds states, districts, categories and the admin account.
 dotnet test backend/Sahyog.slnx
 ```
 (creates a separate `Sahyog_Tests` database)
+
+### 5. Run the frontend
+With the API running (step 3), in a second terminal:
+```
+cd frontend
+npm install
+npm start
+```
+Open http://localhost:4200. Calls to `/api` are forwarded to the API by `frontend/proxy.conf.json`.
+
+Frontend tests: `npm test -- --watch=false` (inside `frontend/`).
 
 ## Database configuration
 | Setting | Where | Example |

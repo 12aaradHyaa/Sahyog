@@ -24,7 +24,12 @@ Needs SQL Server at `.\SQLEXPRESS`. The integration tests create and reset a sep
 - Blocked user cannot log in, old token stops working, listings disappear.
 - Registration validation, duplicate phone in another format, login with different phone format, wrong password.
 
+## Automated tests (frontend)
+Run inside `frontend/`: `npm test -- --watch=false` (Vitest).
+- `app.spec.ts`: the app shell shows the brand and a login button for visitors.
+
 ## Manual checks done
+- 2026-12-05: Frontend dev server with the API: `/api/ping` and `/api/categories` reached through the proxy; home page checked in headless Edge at desktop and narrow (phone) widths.
 - 2026-12-04: API started against local `Sahyog`; seeding created 36 states/UTs, 776 districts, 10 categories, admin. Ping, states, districts, categories, admin login and admin summary checked; wrong password -> 400; anonymous admin call -> 401.
 
 ## Manual test checklist (run before each deployment)
@@ -41,4 +46,4 @@ Needs SQL Server at `.\SQLEXPRESS`. The integration tests create and reset a sep
 - District list is hand-updated from a 2019 public dataset, not checked against the official LGD directory. A few recently created districts (for example in Assam, Gujarat, Delhi) may be missing.
 - Phone numbers are not verified (no OTP in Version 1).
 - Docker image not yet built locally: Docker Desktop is not installed on the development machine.
-- Frontend not started yet.
+- Frontend in progress (see progress.md).

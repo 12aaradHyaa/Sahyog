@@ -14,7 +14,9 @@ Deadline: **2026-12-09**.
 | Admin API | Done | Tested |
 | Background job (expire / unconfirmed) | Done | Unit tested |
 | API Dockerfile | Written | Not built yet (Docker not installed locally) |
-| Angular frontend | Next | |
+| Frontend scaffold and core (Angular 22, Bootstrap, auth, interceptor, guards, translations, app shell, home) | Done | 2026-12-05 |
+| Frontend: login, register, profile | Next | |
+| Frontend: Find Help, Give Help, requests, admin | Pending | |
 | Frontend Dockerfile + docker-compose | Pending | |
 | Health awareness corner | Optional | Only if time permits |
 | Deployment | Waiting | Needs the user's hosting instructions (free only) |
@@ -33,3 +35,6 @@ Deadline: **2026-12-09**.
 - 2026-12-04 (user confirmed): keep 14-day Pending expiry; 7-day Unconfirmed rule (never auto-complete); allow late confirmation (recorded in history); closing a listing rejects Pending requests only, approved ones keep their reserved quantity.
 - 2026-12-04 (user confirmed): 7-day JWT; Identity lockout 5 tries / 5 minutes; auth rate limit raised from 20 to 100 per minute per connection.
 - 2026-12-04: No schema changes or migrations without asking the user first.
+- 2026-12-05: Angular 22.3 (CLI through npx, no global install) works on Node 26; no Node change needed.
+- 2026-12-05: The frontend always calls relative `/api/...` URLs. In development `ng serve` forwards them to the API (`proxy.conf.json`), in Docker the web server will do the same, so there are no environment files.
+- 2026-12-05: Frontend uses standalone components, signals for state, reactive forms, and a simple translation pipe (`| t`) instead of a translation library.

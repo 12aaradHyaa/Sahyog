@@ -65,14 +65,14 @@ EF Core is an ORM: we write C# classes and LINQ queries, and EF Core writes the 
 - **Migrations** turn changes to the entities into versioned SQL scripts (see `database.md`).
 - The connection string comes from configuration (`ConnectionStrings:Sahyog`).
 
-## How Angular will talk to the API (frontend, next stage)
+## How Angular talks to the API
 
 1. An Angular **service** (e.g. `resource.service.ts`) calls the API with Angular's `HttpClient`:
    `this.http.get<PagedResult<Resource>>('/api/resources', { params: { districtId: 42 } })`.
 2. An **HTTP interceptor** adds `Authorization: Bearer <token>` to every call after login.
 3. The API answers with JSON; TypeScript interfaces in `models/` describe its shape.
 4. Errors come back as `{ status, title }` (or per-field `errors`); a shared error handler shows `title` to the user.
-5. In development Angular (`localhost:4200`) calls the API on `localhost:5213` (CORS allowed). In Docker both are served from one address and `/api` is forwarded to the API container.
+5. The app always calls relative `/api/...` addresses. In development `ng serve` (`localhost:4200`) forwards them to the API on `localhost:5213` using `frontend/proxy.conf.json`. In Docker both are served from one address and `/api` is forwarded to the API container.
 
 ## Feature workflows
 
@@ -126,8 +126,27 @@ EF Core is an ORM: we write C# classes and LINQ queries, and EF Core writes the 
 ## Errors
 Services throw `BusinessRuleException` (400/409), `NotFoundException` (404) or `ForbiddenException` (403) with friendly messages. `ApiExceptionHandler` converts them into standard JSON "problem details". Unexpected errors are logged and return a generic message. Validation errors from request classes return 400 with per-field messages.
 
-## Frontend (planned, `frontend/`)
-Angular standalone components: `core/` (auth service, HTTP interceptor, guards), `shared/` (big buttons, status badge), `layouts/` (public, member, admin), `features/` (home, find-help, give-help, my-requests, admin, auth). All interface text comes from a translation file so Hindi can be added later.
+## Frontend (`frontend/`, Angular 22)
+Standalone components (no NgModules), signals for state, reactive forms, Bootstrap 5 + Bootstrap Icons for the look.
+
+| Folder / file | What lives there |
+|---|---|
+| `src/main.ts`, `app/app.config.ts` | Start-up: router, `HttpClient` with the auth interceptor, profile refresh on start. |
+| `app/app.ts` + `app.html` | The shell: top bar, page area, pop-up messages, and the bottom tab bar on phones. |
+| `app/app.routes.ts` | Every page address and its guard. |
+| `app/core/models.ts` | TypeScript interfaces matching the API's JSON (mirror of the C# DTOs). |
+| `app/core/auth.service.ts` | Login, register, logout, profile. Keeps the token in `localStorage` and the user in the `user` signal. |
+| `app/core/auth.interceptor.ts` | Adds `Authorization: Bearer <token>` to `/api` calls; logs out on 401. |
+| `app/core/guards.ts` | `authGuard` (members), `adminGuard`, `guestGuard` (login/register pages). Only convenience: the API enforces permissions. |
+| `app/core/errors.ts` | `errorMessage(err)` and `fieldErrorMessages(err)` turn API problem details into friendly text. |
+| `app/core/reference-data.service.ts` | States, districts, categories, downloaded once and cached. |
+| `app/core/toast.service.ts` | Short success/error pop-ups. |
+| `app/i18n/en.ts`, `translation.service.ts` | All interface text and the `t` pipe (`{{ 'nav.findHelp' \| t }}`). Hindi = one more dictionary. |
+| `app/shared/` | Small reusable pieces (status badge). |
+| `app/features/` | One folder per area: home, auth, find-help, give-help, requests, admin. |
+| `src/styles.css` | Sahyog colours and mobile-friendly sizes on top of Bootstrap. |
+
+The frontend never re-implements business rules: request buttons come from the API's `allowedActions`, and contact details are shown only when the API sends them.
 
 ## Deployment (Docker)
 - `backend/Sahyog.Api/Dockerfile`: builds and runs the API on port 8080.

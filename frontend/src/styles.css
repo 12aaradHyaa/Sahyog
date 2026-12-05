@@ -1,0 +1,243 @@
+/*
+  Sahyog look and feel, on top of Bootstrap 5.
+  Mobile first: large text and tap targets, high contrast, a calm green with a warm accent.
+*/
+
+:root {
+  --sahyog-green: #0f766e;
+  --sahyog-green-dark: #115e59;
+  --sahyog-green-light: #e6f4f1;
+  --sahyog-saffron: #f59e0b;
+  --sahyog-saffron-light: #fff7e6;
+
+  --bs-primary: var(--sahyog-green);
+  --bs-primary-rgb: 15, 118, 110;
+  --bs-link-color: var(--sahyog-green);
+  --bs-link-color-rgb: 15, 118, 110;
+  --bs-link-hover-color: var(--sahyog-green-dark);
+  --bs-body-font-size: 1.0625rem; /* 17px: easier to read on phones */
+  --bs-border-radius: 0.6rem;
+  --bs-border-radius-lg: 0.9rem;
+}
+
+/* Light grey-green page background; cards and inputs stay white */
+body {
+  background-color: #f6f8f7;
+}
+
+/* Buttons in the Sahyog green */
+.btn-primary {
+  --bs-btn-bg: var(--sahyog-green);
+  --bs-btn-border-color: var(--sahyog-green);
+  --bs-btn-hover-bg: var(--sahyog-green-dark);
+  --bs-btn-hover-border-color: var(--sahyog-green-dark);
+  --bs-btn-active-bg: var(--sahyog-green-dark);
+  --bs-btn-active-border-color: var(--sahyog-green-dark);
+  --bs-btn-disabled-bg: var(--sahyog-green);
+  --bs-btn-disabled-border-color: var(--sahyog-green);
+}
+
+.btn-outline-primary {
+  --bs-btn-color: var(--sahyog-green);
+  --bs-btn-border-color: var(--sahyog-green);
+  --bs-btn-hover-bg: var(--sahyog-green);
+  --bs-btn-hover-border-color: var(--sahyog-green);
+  --bs-btn-active-bg: var(--sahyog-green-dark);
+  --bs-btn-active-border-color: var(--sahyog-green-dark);
+}
+
+.btn-accent {
+  --bs-btn-color: #3b2600;
+  --bs-btn-bg: var(--sahyog-saffron);
+  --bs-btn-border-color: var(--sahyog-saffron);
+  --bs-btn-hover-color: #3b2600;
+  --bs-btn-hover-bg: #d98a06;
+  --bs-btn-hover-border-color: #d98a06;
+  --bs-btn-active-bg: #d98a06;
+}
+
+/* Every button is at least 44px tall: comfortable for thumbs */
+.btn {
+  min-height: 44px;
+  font-weight: 500;
+}
+
+.btn-sm {
+  min-height: 36px;
+}
+
+.form-control,
+.form-select {
+  min-height: 48px;
+}
+
+textarea.form-control {
+  min-height: 96px;
+}
+
+.form-label {
+  font-weight: 600;
+}
+
+.form-control:focus,
+.form-select:focus,
+.form-check-input:focus {
+  border-color: var(--sahyog-green);
+  box-shadow: 0 0 0 0.2rem rgba(15, 118, 110, 0.2);
+}
+
+.form-check-input:checked {
+  background-color: var(--sahyog-green);
+  border-color: var(--sahyog-green);
+}
+
+/* Top bar */
+.brand-mark {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 36px;
+  height: 36px;
+  border-radius: 50%;
+  background: var(--sahyog-green);
+  color: #fff;
+}
+
+.navbar .nav-link {
+  border-radius: var(--bs-border-radius);
+  font-weight: 500;
+  color: #334155;
+}
+
+.navbar .nav-link.active {
+  background: var(--sahyog-green-light);
+  color: var(--sahyog-green-dark);
+}
+
+/* Leave room for the bottom tab bar on phones */
+.page {
+  padding-bottom: 96px !important;
+}
+
+@media (min-width: 768px) {
+  .page {
+    padding-bottom: 3rem !important;
+  }
+}
+
+/* Bottom tab bar (phones) */
+.bottom-nav {
+  position: fixed;
+  bottom: 0;
+  left: 0;
+  right: 0;
+  z-index: 1030;
+  display: flex;
+  background: #fff;
+  border-top: 1px solid #dee2e6;
+  padding-bottom: env(safe-area-inset-bottom);
+}
+
+.bottom-nav a {
+  flex: 1;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 2px;
+  padding: 8px 4px;
+  font-size: 0.75rem;
+  color: #64748b;
+  text-decoration: none;
+}
+
+.bottom-nav a i {
+  font-size: 1.35rem;
+}
+
+.bottom-nav a.active {
+  color: var(--sahyog-green);
+  font-weight: 600;
+}
+
+/* Pop-up messages: above the bottom bar on phones, top right on computers */
+.toast-area {
+  position: fixed;
+  z-index: 1090;
+  left: 12px;
+  right: 12px;
+  bottom: 84px;
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+.toast-area .toast {
+  width: 100%;
+}
+
+@media (min-width: 768px) {
+  .toast-area {
+    left: auto;
+    right: 20px;
+    top: 76px;
+    bottom: auto;
+    width: 360px;
+  }
+}
+
+/* Cards used across pages */
+.card {
+  border: 1px solid #e3e8e6;
+  box-shadow: 0 1px 2px rgba(15, 23, 42, 0.04);
+}
+
+.card-link-hover {
+  transition:
+    box-shadow 0.15s ease,
+    transform 0.15s ease;
+}
+
+.card-link-hover:hover {
+  box-shadow: 0 6px 18px rgba(15, 23, 42, 0.08);
+  transform: translateY(-1px);
+}
+
+.icon-circle {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 48px;
+  height: 48px;
+  flex-shrink: 0;
+  border-radius: 50%;
+  background: var(--sahyog-green-light);
+  color: var(--sahyog-green-dark);
+  font-size: 1.4rem;
+}
+
+.icon-circle.accent {
+  background: var(--sahyog-saffron-light);
+  color: #b45309;
+}
+
+.page-title {
+  font-size: 1.6rem;
+  font-weight: 700;
+  margin-bottom: 0.25rem;
+}
+
+.status-badge {
+  font-size: 0.85rem;
+  font-weight: 600;
+}
+
+.text-bg-warning.status-badge {
+  color: #3b2600 !important;
+}
+
+/* Narrow centred column for forms */
+.narrow {
+  max-width: 560px;
+  margin-left: auto;
+  margin-right: auto;
+}
