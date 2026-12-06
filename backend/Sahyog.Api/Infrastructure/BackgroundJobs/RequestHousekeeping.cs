@@ -17,11 +17,14 @@ public class RequestHousekeeping(AppDbContext db, TimeProvider clock, ILogger<Re
         var expireBefore = now - ResourceRequest.PendingExpiry;
         var unconfirmBefore = now - ResourceRequest.ConfirmationWindow;
 
-        // Find requests that have waited too long (at most 500 per run to keep each run small)
+        // Find requests that have waited too long (at most 500 per run to keep each run small).
+        // Ordered by Id (an increasing identity number) so the oldest requests are handled first
+        // and each run picks a predictable batch; any left over are handled in the next run.
         var overdueRequests = await db.Requests
             .Include(r => r.History)
             .Where(r => (r.Status == RequestStatus.Pending && r.CreatedAt <= expireBefore) ||
                         (r.Status == RequestStatus.HandedOver && r.HandedOverAt <= unconfirmBefore))
+            .OrderBy(r => r.Id)
             .Take(500)
             .ToListAsync(ct);
 

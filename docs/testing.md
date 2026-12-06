@@ -6,7 +6,7 @@ dotnet test backend/Sahyog.slnx
 ```
 Needs SQL Server at `.\SQLEXPRESS`. The integration tests create and reset a separate database **`Sahyog_Tests`** (never `Sahyog`). To use another server set `SAHYOG_TEST_CONNECTION`.
 
-## Automated tests (backend): 55 passing (2026-12-05)
+## Automated tests (backend): 57 passing (2026-12-06)
 
 **Unit tests** (`Sahyog.Api.Tests/Unit`, no database)
 - `ResourceRequestTests`: every request status change, quantity reserve/restore, invalid transitions, 7-day Unconfirmed, late confirmation recorded in history, 14-day Expiry, closing a listing, admin resolve/cancel, `allowedActions` for each role.
@@ -16,11 +16,13 @@ Needs SQL Server at `.\SQLEXPRESS`. The integration tests create and reset a sep
 - Full journey: list -> search -> request -> approve -> handed over -> received, including all privacy rules (anonymous vs member vs giver).
 - Editing a listing from an old `version` (a request was approved meanwhile) is refused with 409 and the reserved quantity stays; with the latest version the edit saves.
 - Only the owner can edit or close a listing; other members see no incoming requests for it.
+- My listings (`/api/resources/mine`) returns only the caller's own listings (a new member gets an empty list), while Find Help search returns every giver's listings.
 - Duplicate request (409), too much quantity (400), own item (400), approving more than left (409).
 - Cancel after approval restores quantity and hides the requester's phone again.
 - Max 5 pending requests.
 - Closing a listing rejects pending requests and hides it; approved requests continue, their reserved quantity is not released, and they can still be completed.
 - Dispute -> admin review list -> admin resolves.
+- Housekeeping job (`HousekeepingTests`): a pending request older than 14 days becomes Expired (with a history entry), a handed-over one older than 7 days becomes Unconfirmed; ones a day short of the limit stay unchanged. The test moves only those requests' dates back in `Sahyog_Tests` and runs the job once.
 - Authorization: requester cannot approve, strangers cannot see requests, non-admins cannot call admin endpoints, anonymous gets 401.
 - Organisation cannot list until verified; verified badge and address shown.
 - Blocked user cannot log in, old token stops working, listings disappear.
@@ -37,6 +39,8 @@ Run inside `frontend/`: `npm test -- --watch=false` (Vitest).
 - `shared/request-actions.spec.ts`: shows exactly the API's allowed actions (never admin ones); a button calls the matching endpoint and passes on the updated request.
 
 ## Manual checks done
+- 2026-12-06: EF Core warning "row limiting operator ('Skip'/'Take') without an 'OrderBy'" (event 10102) came from the housekeeping job's `Take(500)`. Added `OrderBy(r => r.Id)`. Checked with test logs: the warning appears without the line and is gone with it.
+- 2026-12-06: Reported "My listings shows Pune and Mumbai items for Test Meera Joshi". Checked the local `Sahyog` database (read-only): all 7 listings, including the 4 Pune + 1 Mumbai items from the 2026-12-05 Find Help check and the Pune pads item, are owned by the one "Test Meera Joshi" account, because those checks created them as that user. The API filter (`OwnerId == me`) is correct; not a code bug. Added an integration test for it.
 - 2026-12-05: Give Help driven in headless Edge (phone width) as the test giver, other people played through the API:
   - My listings: 5 listings with correct status ("Shown in Find Help", "None left") and "1 request waiting".
   - New listing: empty form shows 4 messages; location filled from the profile; published, appears in Find Help search.

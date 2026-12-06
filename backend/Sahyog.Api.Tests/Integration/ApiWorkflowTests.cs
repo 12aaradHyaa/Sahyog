@@ -161,6 +161,37 @@ public class ApiWorkflowTests(SahyogApiFactory factory)
     }
 
     [Fact]
+    public async Task My_listings_shows_only_my_own_items_but_Find_Help_shows_everyone()
+    {
+        var (meera, _) = await users.RegisterAsync();
+        var (ravi, _) = await users.RegisterAsync();
+
+        // Unique titles so other tests' listings in the shared test database do not interfere.
+        var tag = Guid.NewGuid().ToString("N")[..8];
+        var meeraItem = await users.CreateListingAsync(meera, title: $"Baby diapers {tag}");
+        var raviItem1 = await users.CreateListingAsync(ravi, title: $"School bags {tag}");
+        var raviItem2 = await users.CreateListingAsync(ravi, title: $"Blankets {tag}");
+
+        // My listings: each person sees exactly their own items, nobody else's.
+        var meeraMine = await meera.GetFromJsonAsync<List<ResourceDto>>("/api/resources/mine", SahyogApiFactory.Json);
+        Assert.NotNull(meeraMine);
+        Assert.Equal([meeraItem.Id], meeraMine.Select(r => r.Id));
+        Assert.All(meeraMine, r => Assert.True(r.IsMine));
+
+        var raviMine = await ravi.GetFromJsonAsync<List<ResourceDto>>("/api/resources/mine", SahyogApiFactory.Json);
+        Assert.Equal([raviItem1.Id, raviItem2.Id], raviMine!.Select(r => r.Id).Order());
+
+        // A new member has no listings yet.
+        var (newcomer, _) = await users.RegisterAsync();
+        var newcomerMine = await newcomer.GetFromJsonAsync<List<ResourceDto>>("/api/resources/mine", SahyogApiFactory.Json);
+        Assert.Empty(newcomerMine!);
+
+        // Find Help still shows listings from all givers.
+        var search = await meera.GetFromJsonAsync<PagedResult<ResourceDto>>($"/api/resources?search={tag}", SahyogApiFactory.Json);
+        Assert.Equal([meeraItem.Id, raviItem1.Id, raviItem2.Id], search!.Items.Select(r => r.Id).Order());
+    }
+
+    [Fact]
     public async Task Cancel_after_approval_restores_quantity()
     {
         var (giver, _) = await users.RegisterAsync();
