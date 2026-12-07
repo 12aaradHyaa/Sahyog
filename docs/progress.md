@@ -18,6 +18,7 @@ Deadline: **2026-12-09**.
 | Frontend: login, register, profile | Done | 2026-12-05, checked in a headless browser |
 | Frontend: Find Help (search, details, ask for an item) | Done | 2026-12-05, checked in a headless browser with real API data |
 | Frontend: Give Help (my listings, create/edit/close/reopen, incoming requests, approve/decline) | Done | 2026-12-05, checked in a headless browser with real API data |
+| Architecture tidy-up (folder names, docs) | Done | 2026-12-07, no behaviour, route or schema change |
 | Frontend: My Requests (request details, actions, history) | Next | |
 | Frontend: Admin | Pending | |
 | Frontend Dockerfile + docker-compose | Pending | |
@@ -50,3 +51,4 @@ Deadline: **2026-12-09**.
 - 2026-12-05: Frontend uses standalone components, signals for state, reactive forms, and a simple translation pipe (`| t`) instead of a translation library.
 - 2026-12-06: Investigated "My listings shows other cities' items": the Pune/Mumbai test listings really belong to the "Test Meera Joshi" account (created by the 2026-12-05 browser checks). API filtering is correct; added an integration test (56 backend tests). Test listings were left in place.
 - 2026-12-06: Housekeeping job now handles overdue requests oldest first (`OrderBy(r => r.Id)` before `Take(500)`; `Id` is an identity column, so it grows with creation order). Removes the EF Core "Take without OrderBy" warning. No schema change. Added `HousekeepingTests` (57 backend tests).
+- 2026-12-07 (user approved, review option B): kept the feature-based layered structure (no MVC layer folders, no Clean Architecture projects). Renamed backend `Features/Locations` to `Features/ReferenceData` (`LocationsController` -> `ReferenceDataController`, namespace updated) so one concept has one name across `Domain/ReferenceData.cs`, the API and the frontend's `reference-data.service.ts`; moved its DTOs into `ReferenceDataDtos.cs` like the other features. Moved the frontend `features/not-found.ts` into `features/not-found/`. `architecture.md` now separates implemented and planned features and records where `frontend/Dockerfile`, `docker-compose.yml` and `.env.example` will go. Routes (`/api/states`, `/api/states/{id}/districts`, `/api/categories`) unchanged; the only visible difference is the Scalar group name (ReferenceData instead of Locations). 57 backend + 17 frontend tests pass; production build passes.

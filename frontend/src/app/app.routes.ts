@@ -9,7 +9,7 @@ import { IncomingRequests } from './features/give-help/incoming-requests';
 import { ListingForm } from './features/give-help/listing-form';
 import { MyListings } from './features/give-help/my-listings';
 import { Home } from './features/home/home';
-import { NotFound } from './features/not-found';
+import { NotFound } from './features/not-found/not-found';
 
 // Every page of the app and its address. Guards (core/guards.ts) protect member/admin pages.
 export const routes: Routes = [

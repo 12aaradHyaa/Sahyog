@@ -4,16 +4,12 @@ using Microsoft.EntityFrameworkCore;
 using Sahyog.Api.Domain;
 using Sahyog.Api.Infrastructure.Data;
 
-namespace Sahyog.Api.Features.Locations;
-
-public record StateDto(int Id, string Name);
-public record DistrictDto(int Id, string Name);
-public record CategoryDto(int Id, string Name, string Icon);
+namespace Sahyog.Api.Features.ReferenceData;
 
 /// <summary>Reference data for dropdowns: states, districts, categories. Public, cached.</summary>
 [ApiController]
 [Route("api")]
-public class LocationsController(AppDbContext db) : ControllerBase
+public class ReferenceDataController(AppDbContext db) : ControllerBase
 {
     [HttpGet("states")]
     [OutputCache(Duration = 3600)]

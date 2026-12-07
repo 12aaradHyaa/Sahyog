@@ -1,7 +1,7 @@
 using System.Net.Http.Json;
 using Sahyog.Api.Domain;
 using Sahyog.Api.Features.Auth;
-using Sahyog.Api.Features.Locations;
+using Sahyog.Api.Features.ReferenceData;
 using Sahyog.Api.Features.Resources;
 
 namespace Sahyog.Api.Tests.Integration;

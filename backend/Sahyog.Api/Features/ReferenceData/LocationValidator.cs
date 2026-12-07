@@ -2,7 +2,7 @@ using Microsoft.EntityFrameworkCore;
 using Sahyog.Api.Domain;
 using Sahyog.Api.Infrastructure.Data;
 
-namespace Sahyog.Api.Features.Locations;
+namespace Sahyog.Api.Features.ReferenceData;
 
 /// <summary>Shared checks for location fields used by registration, profile and listings.</summary>
 public class LocationValidator(AppDbContext db)

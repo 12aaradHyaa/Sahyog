@@ -2,7 +2,7 @@ using Microsoft.AspNetCore.Identity;
 using Microsoft.EntityFrameworkCore;
 using Sahyog.Api.Common;
 using Sahyog.Api.Domain;
-using Sahyog.Api.Features.Locations;
+using Sahyog.Api.Features.ReferenceData;
 using Sahyog.Api.Infrastructure.Auth;
 using Sahyog.Api.Infrastructure.Data;
 

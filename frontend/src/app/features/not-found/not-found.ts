@@ -1,6 +1,6 @@
 import { Component } from '@angular/core';
 import { RouterLink } from '@angular/router';
-import { TranslatePipe } from '../i18n/translation.service';
+import { TranslatePipe } from '../../i18n/translation.service';
 
 /** Shown for any address the app does not know. */
 @Component({

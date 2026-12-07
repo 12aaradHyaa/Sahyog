@@ -16,7 +16,38 @@
  SQL Server (database "Sahyog")
 ```
 
-It is a **modular monolith**: one API project, organised by feature folders. The four classic layers exist as folders instead of separate projects, which keeps it simple to build, run and explain.
+It is a **modular monolith** with a **feature-based layered** structure: one API project, organised by feature folders. The classic layers (controller, service, domain, data) exist as files and folders instead of separate projects, which keeps it simple to build, run and explain.
+
+## Repository layout
+
+Items marked *(planned)* do not exist yet; they show where that work will go.
+
+```
+Sahyog_hackathon/
+  CLAUDE.md, README.md
+  docs/                         requirements, architecture, database, api, testing, progress
+  dotnet-tools.json             pinned dotnet-ef tool (dotnet tool restore)
+  docker-compose.yml            (planned) web + api + db services
+  .env.example                  (planned) names of the environment variables, no real values
+  backend/
+    Sahyog.slnx                 solution: API + tests
+    Sahyog.Api/                 the Web API (see "Backend folders")
+      Dockerfile                builds and runs the API
+    Sahyog.Api.Tests/
+      Unit/                     domain rules without a database
+      Integration/              real HTTP calls against the Sahyog_Tests database
+  frontend/
+    Dockerfile                  (planned) Angular build served by a web server that forwards /api
+    proxy.conf.json             development: forwards /api to the API
+    src/app/                    the Angular app (see "Frontend")
+```
+
+**Where does new code go?**
+- New backend feature: `Features/<Name>/` with `<Name>Controller.cs`, `<Name>Service.cs` (who may act, the use case) and `<Name>Dtos.cs` (request/response classes).
+- New business rule: the entity it belongs to in `Domain/`.
+- Database or other technical plumbing: `Infrastructure/`.
+- New frontend screen area: `features/<name>/`, one `.ts` (and `.html` when the template is long) per page.
+- A component or pipe used by more than one feature: `shared/`. An app-wide service (one instance for the whole app): `core/`.
 
 ## Backend folders (`backend/Sahyog.Api`)
 
@@ -28,13 +59,13 @@ It is a **modular monolith**: one API project, organised by feature folders. The
 | `Features/Resources` | Give Help / Find Help listings and the contact privacy rules. |
 | `Features/Requests` | Asking for items and every request action (approve, reject, handed over, received, ...). |
 | `Features/Admin` | Admin dashboard API: organisations, users, hidden listings, request review. `AdminDtos.cs` holds its request/response classes. |
-| `Features/Locations` | States, districts and categories for dropdowns; `LocationValidator` checks a district belongs to its state. |
+| `Features/ReferenceData` | The fixed lists for dropdowns: states, districts and categories (`ReferenceDataController`, `ReferenceDataDtos`). `LocationValidator` checks a district belongs to its state; Auth and Resources use it. There is no service because these endpoints only read and cache lists. |
 | `Infrastructure/Data` | `AppDbContext` (tables, indexes), `DataSeeder` (reference data + first admin), migrations, seed JSON. |
 | `Infrastructure/Auth` | `JwtTokenService`: creates login tokens. |
-| `Infrastructure/BackgroundJobs` | Hourly job: expire old pending requests, mark unconfirmed handovers. |
+| `Infrastructure/BackgroundJobs` | Hourly job: expire old pending requests, mark unconfirmed handovers (the rules themselves are in `ResourceRequest`). |
 | `Common/` | `CurrentUser` (who is calling), `ApiExceptionHandler` (friendly errors), paging. |
 
-Each feature follows the same pattern: **Controller -> Service -> Domain/DbContext**.
+Each feature follows the same pattern: **Controller -> Service -> Domain/DbContext**, with its request/response classes in `<Name>Dtos.cs`. (`ReferenceData` skips the service: it only reads lists.)
 
 Example, approving a request:
 1. `RequestsController.Approve` receives `POST /api/requests/5/approve`.
@@ -70,7 +101,7 @@ EF Core is an ORM: we write C# classes and LINQ queries, and EF Core writes the 
 1. An Angular **service** (e.g. `resource.service.ts`) calls the API with Angular's `HttpClient`:
    `this.http.get<PagedResult<Resource>>('/api/resources', { params: { districtId: 42 } })`.
 2. An **HTTP interceptor** adds `Authorization: Bearer <token>` to every call after login.
-3. The API answers with JSON; TypeScript interfaces in `models/` describe its shape.
+3. The API answers with JSON; TypeScript interfaces in `core/models.ts` describe its shape.
 4. Errors come back as `{ status, title }` (or per-field `errors`); a shared error handler shows `title` to the user.
 5. The app always calls relative `/api/...` addresses. In development `ng serve` (`localhost:4200`) forwards them to the API on `localhost:5213` using `frontend/proxy.conf.json`. In Docker both are served from one address and `/api` is forwarded to the API container.
 
@@ -141,6 +172,11 @@ Services throw `BusinessRuleException` (400/409), `NotFoundException` (404) or `
 ## Frontend (`frontend/`, Angular 22)
 Standalone components (no NgModules), signals for state, reactive forms, Bootstrap 5 + Bootstrap Icons for the look.
 
+Three kinds of folders under `src/app`, the usual Angular layout:
+- `core/`: one-instance services and app-wide code (auth, HTTP, guards, errors, API calls, models).
+- `shared/`: small components and pipes reused by several features.
+- `features/`: one folder per screen area.
+
 | Folder / file | What lives there |
 |---|---|
 | `src/main.ts`, `app/app.config.ts` | Start-up: router, `HttpClient` with the auth interceptor, profile refresh on start. |
@@ -151,16 +187,31 @@ Standalone components (no NgModules), signals for state, reactive forms, Bootstr
 | `app/core/auth.interceptor.ts` | Adds `Authorization: Bearer <token>` to `/api` calls; logs out on 401. |
 | `app/core/guards.ts` | `authGuard` (members), `adminGuard`, `guestGuard` (login/register pages). Only convenience: the API enforces permissions. |
 | `app/core/errors.ts` | `errorMessage(err)` and `fieldErrorMessages(err)` turn API problem details into friendly text. |
-| `app/core/reference-data.service.ts` | States, districts, categories, downloaded once and cached. |
+| `app/core/resource.service.ts`, `request.service.ts` | One method per API endpoint for listings and requests. `RequestService.act(id, action, note)` runs any allowed action. Kept in `core/` because several features use them. |
+| `app/core/reference-data.service.ts` | States, districts, categories (from `Features/ReferenceData`), downloaded once and cached. |
 | `app/core/toast.service.ts` | Short success/error pop-ups. |
 | `app/i18n/en.ts`, `translation.service.ts` | All interface text and the `t` pipe (`{{ 'nav.findHelp' \| t }}`). Hindi = one more dictionary. |
-| `app/shared/` | Small reusable pieces: `location-fields` (state + district dropdowns that reload districts), `address-fields` (location + area + PIN + address), `field-error` (red message under a field: server message first, then our own), `account-notice` (organisation waiting / rejected), `status-badge`, `phone` pipe. |
+| `app/shared/` | `location-fields` (state + district dropdowns that reload districts), `address-fields` (location + area + PIN + address), `field-error` (red message under a field: server message first, then our own), `account-notice` (organisation waiting / rejected), `status-badge`, `resource-card`, `request-actions` (the buttons under a request, exactly the API's `allowedActions`; asks for a note or a confirmation where needed), `phone` and `timeAgo` pipes. |
+
+**Features: implemented**
+
+| Folder | Pages |
+|---|---|
+| `app/features/home/` | `home`: start page with Find Help / Give Help. |
 | `app/features/auth/` | `login`, `register` (person or organisation), `profile` (edit details, change password). |
 | `app/features/find-help/` | `find-help` (search box, category chips, location filters, results with "Show more"), `resource-details` (item, giver contact, "Ask for this item" form), `find-help-filters` (remembers the last search; starts with the member's district). |
-| `app/core/resource.service.ts`, `request.service.ts` | One method per API endpoint for listings and requests. `RequestService.act(id, action, note)` runs any allowed action. |
 | `app/features/give-help/` | `my-listings` (status, waiting requests, edit / close / show again), `listing-form` (new + edit, sends `version`), `incoming-requests` (requests for my items, Open/Finished/All, one listing via `?resourceId=`), `give-tabs`. |
-| `app/shared/request-actions.ts` | The buttons under a request, exactly the API's `allowedActions` (approve, decline, given, cancel, received, not received); asks for a note or a confirmation where needed. |
-| `app/features/` | One folder per area: home, auth, find-help, give-help, requests, admin. |
+| `app/features/not-found/` | `not-found`: shown for any unknown address. |
+
+**Features: planned** (the API for both already exists)
+
+| Folder | Pages |
+|---|---|
+| `app/features/my-requests/` | Requests I made: details, history, actions (reuses `shared/request-actions`). |
+| `app/features/admin/` | Admin dashboard: organisations, users, hidden listings, request review. |
+
+| Other | |
+|---|---|
 | `src/styles.css` | Sahyog colours and mobile-friendly sizes on top of Bootstrap. |
 
 Angular 22 redraws a component only when one of its signals or inputs changes (OnPush by default). That is why screen state (loading, errors, lists) is kept in signals, and `field-error` copies its form control state into a signal.
@@ -168,6 +219,12 @@ Angular 22 redraws a component only when one of its signals or inputs changes (O
 The frontend never re-implements business rules: request buttons come from the API's `allowedActions`, and contact details are shown only when the API sends them.
 
 ## Deployment (Docker)
-- `backend/Sahyog.Api/Dockerfile`: builds and runs the API on port 8080.
-- Planned: frontend Dockerfile (Angular build served by a small web server that also forwards `/api` to the API) and `docker-compose.yml` with `web`, `api` and `db` (SQL Server) services. Configuration comes from environment variables (`.env`, never committed).
-- Hosting provider: waiting for the user's instructions (must be free).
+
+| File | Status | What it does |
+|---|---|---|
+| `backend/Sahyog.Api/Dockerfile` | Written, not built yet | Builds and runs the API on port 8080. |
+| `frontend/Dockerfile` | Planned | Builds the Angular app and serves it with a small web server that also forwards `/api` to the API container. |
+| `docker-compose.yml` (repo root) | Planned | Starts `web`, `api` and `db` (SQL Server) together. |
+| `.env.example` (repo root) | Planned | Lists the environment variables (connection string, JWT key, first admin) with placeholder values. The real `.env` is never committed. |
+
+Hosting provider: waiting for the user's instructions (must be free).

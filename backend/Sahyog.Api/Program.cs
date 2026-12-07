@@ -10,7 +10,7 @@ using Sahyog.Api.Common;
 using Sahyog.Api.Domain;
 using Sahyog.Api.Features.Admin;
 using Sahyog.Api.Features.Auth;
-using Sahyog.Api.Features.Locations;
+using Sahyog.Api.Features.ReferenceData;
 using Sahyog.Api.Features.Requests;
 using Sahyog.Api.Features.Resources;
 using Sahyog.Api.Infrastructure.Auth;
