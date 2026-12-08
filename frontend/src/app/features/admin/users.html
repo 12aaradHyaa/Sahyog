@@ -1,0 +1,129 @@
+<app-admin-tabs />
+
+<h2 class="h5 fw-bold">{{ 'admin.users.title' | t }}</h2>
+
+<!-- Search and filter -->
+<form class="row g-2 mb-3" (ngSubmit)="search()">
+  <div class="col-md-6">
+    <label class="visually-hidden" for="user-search">{{ 'admin.users.searchLabel' | t }}</label>
+    <input id="user-search" name="search" type="search" class="form-control" [(ngModel)]="searchText"
+           [placeholder]="'admin.users.searchPlaceholder' | t" />
+  </div>
+  <div class="col-7 col-md-3">
+    <label class="visually-hidden" for="user-filter">{{ 'admin.users.filterLabel' | t }}</label>
+    <select id="user-filter" name="filter" class="form-select" [(ngModel)]="blockedFilter" (change)="search()">
+      <option value="all">{{ 'admin.users.filterAll' | t }}</option>
+      <option value="active">{{ 'admin.users.filterActive' | t }}</option>
+      <option value="blocked">{{ 'admin.users.filterBlocked' | t }}</option>
+    </select>
+  </div>
+  <div class="col-5 col-md-3 d-grid">
+    <button type="submit" class="btn btn-primary"><i class="bi bi-search"></i> {{ 'find.searchButton' | t }}</button>
+  </div>
+</form>
+
+@if (actionError()) {
+  <div class="alert alert-danger" role="alert">{{ actionError() }}</div>
+}
+@if (error()) {
+  <div class="alert alert-danger d-flex flex-wrap align-items-center gap-2" role="alert">
+    <span class="me-auto">{{ error() }}</span>
+    <button type="button" class="btn btn-sm btn-outline-danger" (click)="search()">{{ 'common.tryAgain' | t }}</button>
+  </div>
+}
+
+@if (loading() && items().length === 0) {
+  <div class="text-center py-5 text-secondary" role="status">
+    <div class="spinner-border text-primary mb-2"></div>
+    <div>{{ 'common.loading' | t }}</div>
+  </div>
+} @else if (!error() && items().length === 0) {
+  <div class="card">
+    <div class="card-body text-center py-5">
+      <i class="bi bi-people display-6 text-secondary"></i>
+      <h3 class="h5 fw-bold mt-3">{{ 'admin.users.empty' | t }}</h3>
+    </div>
+  </div>
+} @else {
+  <div class="d-grid gap-3" [class.opacity-50]="loading()">
+    @for (user of items(); track user.id) {
+      <div class="card">
+        <div class="card-body">
+          <!-- Name and account status -->
+          <div class="d-flex flex-wrap align-items-center gap-2 mb-1">
+            <i class="bi" [class]="user.accountType === 'Organisation' ? 'bi-building' : 'bi-person'"></i>
+            <h3 class="h6 fw-bold mb-0 me-auto">{{ user.displayName }}</h3>
+            @if (user.id === auth.user()?.id) {
+              <span class="badge text-bg-light border">{{ 'admin.users.you' | t }}</span>
+            }
+            @if (user.isAdmin) {
+              <span class="badge text-bg-dark">{{ 'nav.admin' | t }}</span>
+            }
+            @if (user.accountType === 'Organisation') {
+              <span class="badge" [class]="user.organisationStatus === 'Verified' ? 'text-bg-success' : 'text-bg-secondary'">
+                {{ 'admin.orgStatus.' + user.organisationStatus | t }}
+              </span>
+            }
+            @if (user.isBlocked) {
+              <span class="badge text-bg-danger">{{ 'admin.users.statusBlocked' | t }}</span>
+            } @else {
+              <span class="badge text-bg-success">{{ 'admin.users.statusActive' | t }}</span>
+            }
+          </div>
+          <div class="small text-secondary">
+            @if (user.accountType === 'Organisation') {
+              {{ 'admin.contactPerson' | t }}: {{ user.fullName }} ·
+            }
+            <a [href]="'tel:' + user.phone">{{ user.phone | phone }}</a>
+            @if (user.email) {
+              · {{ user.email }}
+            }
+          </div>
+          <div class="small text-secondary">
+            <i class="bi bi-geo-alt"></i> {{ user.area }}, {{ user.districtName }}, {{ user.stateName }}
+            · {{ 'admin.joinedOn' | t: { date: (user.createdAt | date: 'd MMM y') ?? '' } }}
+          </div>
+          @if (user.isBlocked && user.blockedReason) {
+            <div class="small mt-1">{{ 'admin.users.blockedReason' | t: { reason: user.blockedReason } }}</div>
+          }
+
+          <!-- Block / unblock. The API checks again (for example, you cannot block yourself). -->
+          <div class="mt-2">
+            @if (blockingId() === user.id) {
+              <div class="border rounded-3 p-3 bg-light">
+                <label class="form-label" [for]="'reason-' + user.id">{{ 'admin.users.reasonLabel' | t }}</label>
+                <textarea class="form-control mb-2" rows="2" maxlength="500" [id]="'reason-' + user.id"
+                          [(ngModel)]="reason" [placeholder]="'admin.users.reasonPlaceholder' | t"></textarea>
+                <div class="d-flex gap-2">
+                  <button type="button" class="btn btn-danger flex-fill" [disabled]="workingId() === user.id || !reason.trim()"
+                          (click)="confirmBlock(user)">
+                    {{ 'admin.users.block' | t }}
+                  </button>
+                  <button type="button" class="btn btn-outline-secondary" [disabled]="workingId() === user.id"
+                          (click)="blockingId.set(null)">
+                    {{ 'common.back' | t }}
+                  </button>
+                </div>
+              </div>
+            } @else if (user.isBlocked) {
+              <button type="button" class="btn btn-outline-primary" [disabled]="workingId() === user.id" (click)="unblock(user)">
+                {{ 'admin.users.unblock' | t }}
+              </button>
+            } @else if (user.id !== auth.user()?.id) {
+              <button type="button" class="btn btn-outline-danger" [disabled]="workingId() === user.id" (click)="startBlock(user)">
+                {{ 'admin.users.block' | t }}
+              </button>
+            }
+          </div>
+        </div>
+      </div>
+    }
+  </div>
+  @if (hasMore()) {
+    <div class="text-center mt-4">
+      <button type="button" class="btn btn-outline-primary px-5" [disabled]="loading()" (click)="loadMore()">
+        {{ (loading() ? 'common.loading' : 'common.loadMore') | t }}
+      </button>
+    </div>
+  }
+}

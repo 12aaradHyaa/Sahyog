@@ -2,6 +2,7 @@ using System.Net;
 using System.Net.Http.Json;
 using Sahyog.Api.Common;
 using Sahyog.Api.Domain;
+using Sahyog.Api.Features.Admin;
 using Sahyog.Api.Features.Auth;
 using Sahyog.Api.Features.Requests;
 using Sahyog.Api.Features.Resources;
@@ -406,6 +407,99 @@ public class ApiWorkflowTests(SahyogApiFactory factory)
         Assert.Equal(HttpStatusCode.Forbidden, login.StatusCode);
         Assert.Equal(HttpStatusCode.Forbidden, (await giver.GetAsync("/api/me")).StatusCode); // old token no longer works
         Assert.Equal(HttpStatusCode.NotFound, (await factory.CreateClient().GetAsync($"/api/resources/{listing.Id}")).StatusCode);
+    }
+
+    // ---------- Admin screens ----------
+
+    [Fact]
+    public async Task Admin_rejects_an_organisation_only_with_a_reason_and_the_organisation_sees_it()
+    {
+        var (org, orgAuth) = await users.RegisterAsync(AccountType.Organisation);
+        var admin = await users.AdminAsync();
+
+        // The organisation is in the "waiting" list the admin screen loads
+        var waiting = await admin.GetFromJsonAsync<PagedResult<AdminUserDto>>(
+            "/api/admin/users?organisationStatus=Pending&pageSize=100", SahyogApiFactory.Json);
+        Assert.Contains(waiting!.Items, u => u.Id == orgAuth.User.Id);
+
+        // A reason is required
+        var noReason = await admin.PostJsonAsync($"/api/admin/users/{orgAuth.User.Id}/reject-organisation", new { note = " " });
+        Assert.Equal(HttpStatusCode.BadRequest, noReason.StatusCode);
+
+        var reject = await admin.PostJsonAsync($"/api/admin/users/{orgAuth.User.Id}/reject-organisation", new { note = "Registration papers missing" });
+        Assert.Equal(HttpStatusCode.NoContent, reject.StatusCode);
+
+        // The organisation sees the reason and still cannot take part
+        var me = await org.GetFromJsonAsync<ProfileDto>("/api/me", SahyogApiFactory.Json);
+        Assert.Equal(OrganisationStatus.Rejected, me!.OrganisationStatus);
+        Assert.Equal("Registration papers missing", me.OrganisationReviewNote);
+        Assert.False(me.CanParticipate);
+        var stillWaiting = await admin.GetFromJsonAsync<PagedResult<AdminUserDto>>(
+            "/api/admin/users?organisationStatus=Pending&pageSize=100", SahyogApiFactory.Json);
+        Assert.DoesNotContain(stillWaiting!.Items, u => u.Id == orgAuth.User.Id);
+    }
+
+    [Fact]
+    public async Task Admin_blocks_with_a_reason_cannot_block_themself_and_can_unblock()
+    {
+        var (member, memberAuth) = await users.RegisterAsync();
+        var admin = await users.AdminAsync();
+        var adminMe = await admin.GetFromJsonAsync<ProfileDto>("/api/me", SahyogApiFactory.Json);
+
+        // Search by phone finds the member; the list never contains passwords or tokens
+        var found = await admin.GetAsync($"/api/admin/users?search={memberAuth.User.Phone}");
+        var json = await found.Content.ReadAsStringAsync();
+        Assert.Contains(memberAuth.User.Id, json);
+        Assert.DoesNotContain("password", json, StringComparison.OrdinalIgnoreCase);
+        Assert.DoesNotContain("token", json, StringComparison.OrdinalIgnoreCase);
+
+        Assert.Equal(HttpStatusCode.BadRequest, (await admin.PostJsonAsync($"/api/admin/users/{memberAuth.User.Id}/block", new { note = "" })).StatusCode);
+        Assert.Equal(HttpStatusCode.BadRequest, (await admin.PostJsonAsync($"/api/admin/users/{adminMe!.Id}/block", new { note = "Test" })).StatusCode);
+
+        Assert.Equal(HttpStatusCode.NoContent, (await admin.PostJsonAsync($"/api/admin/users/{memberAuth.User.Id}/block", new { note = "Spam" })).StatusCode);
+        var blocked = await admin.GetFromJsonAsync<PagedResult<AdminUserDto>>("/api/admin/users?blocked=true&pageSize=100", SahyogApiFactory.Json);
+        var row = Assert.Single(blocked!.Items, u => u.Id == memberAuth.User.Id);
+        Assert.Equal("Spam", row.BlockedReason);
+
+        // Unblocking lets the same login token work again
+        Assert.Equal(HttpStatusCode.NoContent, (await admin.PostJsonAsync($"/api/admin/users/{memberAuth.User.Id}/unblock")).StatusCode);
+        Assert.Equal(HttpStatusCode.OK, (await member.GetAsync("/api/me")).StatusCode);
+
+        // Members cannot use the admin screens' API
+        Assert.Equal(HttpStatusCode.Forbidden, (await member.GetAsync("/api/admin/users")).StatusCode);
+        Assert.Equal(HttpStatusCode.Forbidden, (await member.PostJsonAsync($"/api/admin/users/{adminMe.Id}/block", new { note = "x" })).StatusCode);
+    }
+
+    [Fact]
+    public async Task Admin_sees_a_disputes_history_and_must_give_a_reason_to_resolve_it()
+    {
+        var (giver, _) = await users.RegisterAsync();
+        var (asker, _) = await users.RegisterAsync();
+        var admin = await users.AdminAsync();
+        var listing = await users.CreateListingAsync(giver);
+        var request = await AskAsync(asker, listing.Id, 1);
+        await (await giver.PostJsonAsync($"/api/requests/{request.Id}/approve")).ReadAsync<RequestDto>();
+        await (await giver.PostJsonAsync($"/api/requests/{request.Id}/handed-over")).ReadAsync<RequestDto>();
+        await (await asker.PostJsonAsync($"/api/requests/{request.Id}/not-received", new RequestNote { Note = "Nobody came" })).ReadAsync<RequestDto>();
+
+        // The admin can open the request: full history with the reporter's reason, and the resolve action
+        var details = await admin.GetFromJsonAsync<RequestDto>($"/api/requests/{request.Id}", SahyogApiFactory.Json);
+        Assert.Equal(ViewerRole.Admin, details!.ViewerRole);
+        Assert.Contains("admin-resolve", details.AllowedActions);
+        Assert.Equal("Nobody came", details.History!.Last().Note);
+
+        // A reason is required; without one nothing changes
+        var noReason = await admin.PostJsonAsync($"/api/admin/requests/{request.Id}/resolve", new { itemWasReceived = true, note = "" });
+        Assert.Equal(HttpStatusCode.BadRequest, noReason.StatusCode);
+
+        var resolved = await (await admin.PostJsonAsync($"/api/admin/requests/{request.Id}/resolve",
+            new { itemWasReceived = true, note = "Giver showed a photo of the handover" })).ReadAsync<RequestDto>();
+        Assert.Equal(RequestStatus.Completed, resolved.Status);
+        Assert.DoesNotContain("admin-resolve", resolved.AllowedActions);
+
+        // Resolved cases leave the review list
+        var review = await admin.GetFromJsonAsync<PagedResult<RequestDto>>("/api/admin/requests?needsReview=true&pageSize=100", SahyogApiFactory.Json);
+        Assert.DoesNotContain(review!.Items, r => r.Id == request.Id);
     }
 
     // ---------- Accounts ----------

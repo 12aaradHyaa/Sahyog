@@ -7,6 +7,7 @@ import { RequestService } from '../../core/request.service';
 import { TranslatePipe } from '../../i18n/translation.service';
 import { PhonePipe } from '../../shared/phone.pipe';
 import { RequestActions } from '../../shared/request-actions';
+import { RequestHistory } from '../../shared/request-history';
 import { StatusBadge } from '../../shared/status-badge';
 
 /**
@@ -17,7 +18,7 @@ import { StatusBadge } from '../../shared/status-badge';
  */
 @Component({
   selector: 'app-request-details',
-  imports: [RouterLink, DatePipe, TranslatePipe, PhonePipe, StatusBadge, RequestActions],
+  imports: [RouterLink, DatePipe, TranslatePipe, PhonePipe, StatusBadge, RequestActions, RequestHistory],
   templateUrl: './request-details.html',
 })
 export class RequestDetails implements OnInit {

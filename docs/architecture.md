@@ -145,6 +145,13 @@ EF Core is an ORM: we write C# classes and LINQ queries, and EF Core writes the 
 **Admin**
 `/api/admin/*` is protected by `[Authorize(Roles = "Admin")]`. `AdminService` verifies/rejects organisations, blocks users, resets passwords, hides listings; `RequestService.AdminResolveAsync` closes disputes.
 
+**Admin screens** (`features/admin`)
+Who may open them: `adminGuard` sends visitors to login and members home, and the nav shows "Admin" only to admins. That is only convenience: every `/api/admin` call checks the Admin role on the server (403 otherwise), and the admin pages show the API's message if that happens.
+- *Overview* (`/admin`): `GET /api/admin/summary`; three cards (Organisations, Users, Problems) with the numbers waiting.
+- *Organisations*: `GET /api/admin/users?organisationStatus=Pending&pageSize=50`. Shows organisation name, contact person, phone, email, full address, joined date. Approve -> "Approve ...?" confirm -> `POST /verify-organisation`. Reject -> reason box (required; the button stays disabled while it is empty) -> confirm -> `POST /reject-organisation { note }`. After either, the list loads again; an API refusal is shown above the list.
+- *Users*: `GET /api/admin/users?search=&blocked=&page=&pageSize=20` (search by name, organisation or phone; All / Active only / Blocked only). Each account shows status badges (Active/Blocked, Admin, organisation status), phone, email, area and the block reason. Block -> reason box (required) -> confirm -> `POST /block { note }`; Unblock -> confirm -> `POST /unblock`. The admin's own account is marked "You" without a Block button (the API refuses it too). The API never sends passwords or tokens.
+- *Problems*: `GET /api/admin/requests?needsReview=true` (Disputed and Unconfirmed). Each card shows the item, quantity, both people with phone numbers and when it was marked as given. "Review" loads `GET /api/requests/{id}` (admins may read any request) and shows the history, including the receiver's reason. The decision form appears only if the API lists `admin-resolve` in `allowedActions`: choose "received" (-> Completed) or "not received" (-> Closed - not received), write a reason (required), confirm -> `POST /api/admin/requests/{id}/resolve { itemWasReceived, note }`, then the list reloads.
+
 ## Key files and functions to know
 
 | File | Important parts |
@@ -190,13 +197,14 @@ Three kinds of folders under `src/app`, the usual Angular layout:
 | `app/core/models.ts` | TypeScript interfaces matching the API's JSON (mirror of the C# DTOs). |
 | `app/core/auth.service.ts` | Login, register, logout, profile. Keeps the token in `localStorage` and the user in the `user` signal. |
 | `app/core/auth.interceptor.ts` | Adds `Authorization: Bearer <token>` to `/api` calls; logs out on 401. |
-| `app/core/guards.ts` | `authGuard` (members), `adminGuard`, `guestGuard` (login/register pages). Only convenience: the API enforces permissions. |
+| `app/core/guards.ts` | `authGuard` (members), `adminGuard` (visitors -> login, members -> home), `guestGuard` (login/register pages). Only convenience: the API enforces permissions. |
+| `app/core/admin.service.ts` | One method per admin endpoint used by the admin pages (summary, users, verify/reject organisation, block/unblock, requests needing review, resolve). |
 | `app/core/errors.ts` | `errorMessage(err)` and `fieldErrorMessages(err)` turn API problem details into friendly text. |
 | `app/core/resource.service.ts`, `request.service.ts` | One method per API endpoint for listings and requests. `RequestService.act(id, action, note)` runs any allowed action. Kept in `core/` because several features use them. |
 | `app/core/reference-data.service.ts` | States, districts, categories (from `Features/ReferenceData`), downloaded once and cached. |
 | `app/core/toast.service.ts` | Short success/error pop-ups. |
 | `app/i18n/en.ts`, `translation.service.ts` | All interface text and the `t` pipe (`{{ 'nav.findHelp' \| t }}`). Hindi = one more dictionary. |
-| `app/shared/` | `location-fields` (state + district dropdowns that reload districts), `address-fields` (location + area + PIN + address), `field-error` (red message under a field: server message first, then our own), `account-notice` (organisation waiting / rejected), `status-badge`, `resource-card`, `request-actions` (the buttons under a request, exactly the API's `allowedActions`; asks for a note or a confirmation where needed), `phone` and `timeAgo` pipes. |
+| `app/shared/` | `location-fields` (state + district dropdowns that reload districts), `address-fields` (location + area + PIN + address), `field-error` (red message under a field: server message first, then our own), `account-notice` (organisation waiting / rejected), `status-badge`, `resource-card`, `request-actions` (the buttons under a request, exactly the API's `allowedActions`; asks for a note or a confirmation where needed), `request-history` (a request's status changes with who, when and the note; used by My Requests details and admin Problems), `phone` and `timeAgo` pipes. |
 
 **Features: implemented**
 
@@ -207,13 +215,10 @@ Three kinds of folders under `src/app`, the usual Angular layout:
 | `app/features/find-help/` | `find-help` (search box, category chips, location filters, results with "Show more"), `resource-details` (item, giver contact, "Ask for this item" form), `find-help-filters` (remembers the last search; starts with the member's district). |
 | `app/features/give-help/` | `my-listings` (status, waiting requests, edit / close / show again), `listing-form` (new + edit, sends `version`), `incoming-requests` (requests for my items, Open/Finished/All, one listing via `?resourceId=`), `give-tabs`. |
 | `app/features/my-requests/` | `my-requests` (`/requests`: things I asked for, In progress/Finished/All, "what happens next" text, the allowed buttons), `request-details` (`/requests/:id`: item, giver contact, my message, buttons, full history). |
+| `app/features/admin/` | `admin-home` (`/admin`: three cards with counts), `organisations` (`/admin/organisations`: approve / reject waiting organisations), `users` (`/admin/users`: search, block / unblock), `problems` (`/admin/problems`: review and close disputed or unconfirmed requests), `admin-tabs`. Loaded only when opened (`loadComponent`). |
 | `app/features/not-found/` | `not-found`: shown for any unknown address. |
 
-**Features: planned** (the API already exists)
-
-| Folder | Pages |
-|---|---|
-| `app/features/admin/` | Admin dashboard: organisations, users, hidden listings, request review. |
+**Not built in the frontend** (the API exists): admin password reset, hiding a listing, admin cancel of a request, and the "all requests" list.
 
 | Other | |
 |---|---|

@@ -1,0 +1,119 @@
+<app-admin-tabs />
+
+<h2 class="h5 fw-bold">{{ 'admin.problems.title' | t }}</h2>
+<p class="text-secondary">{{ 'admin.problems.subtitle' | t }}</p>
+
+@if (reviewError()) {
+  <div class="alert alert-danger" role="alert">{{ reviewError() }}</div>
+}
+@if (error()) {
+  <div class="alert alert-danger d-flex flex-wrap align-items-center gap-2" role="alert">
+    <span class="me-auto">{{ error() }}</span>
+    <button type="button" class="btn btn-sm btn-outline-danger" (click)="load()">{{ 'common.tryAgain' | t }}</button>
+  </div>
+}
+
+@if (loading() && items().length === 0) {
+  <div class="text-center py-5 text-secondary" role="status">
+    <div class="spinner-border text-primary mb-2"></div>
+    <div>{{ 'common.loading' | t }}</div>
+  </div>
+} @else if (!error() && items().length === 0) {
+  <div class="card">
+    <div class="card-body text-center py-5">
+      <i class="bi bi-check2-circle display-6 text-secondary"></i>
+      <h3 class="h5 fw-bold mt-3">{{ 'admin.problems.empty' | t }}</h3>
+      <p class="text-secondary mb-0">{{ 'admin.problems.emptyText' | t }}</p>
+    </div>
+  </div>
+} @else {
+  <div class="d-grid gap-3" [class.opacity-50]="loading()">
+    @for (r of items(); track r.id) {
+      <div class="card">
+        <div class="card-body">
+          <!-- What was asked for -->
+          <div class="d-flex flex-wrap align-items-start gap-2 mb-2">
+            <div class="me-auto">
+              <div class="small text-secondary">
+                <i class="bi" [class]="'bi-' + r.resource.categoryIcon"></i> {{ r.resource.categoryName }} · #{{ r.id }}
+              </div>
+              <h3 class="h5 fw-bold mb-0">{{ r.resource.title }}</h3>
+              <div>{{ 'admin.problems.quantity' | t: { quantity: r.quantity, unit: r.resource.unit } }}</div>
+            </div>
+            <app-status-badge [status]="r.status" />
+          </div>
+
+          <!-- The two people involved, with phone numbers so the admin can call them -->
+          <div class="row g-2 small">
+            <div class="col-sm-6">
+              <div class="text-secondary">{{ 'admin.problems.receiver' | t }}</div>
+              <div class="fw-semibold">{{ r.requester.displayName }}</div>
+              @if (r.requester.phone; as phone) {
+                <a [href]="'tel:' + phone">{{ phone | phone }}</a>
+              }
+            </div>
+            <div class="col-sm-6">
+              <div class="text-secondary">{{ 'admin.problems.giver' | t }}</div>
+              <div class="fw-semibold">{{ r.provider.displayName }}</div>
+              @if (r.provider.phone; as phone) {
+                <a [href]="'tel:' + phone">{{ phone | phone }}</a>
+              }
+            </div>
+          </div>
+          @if (r.handedOverAt) {
+            <div class="small text-secondary mt-2">
+              {{ 'admin.problems.handedOverOn' | t: { date: (r.handedOverAt | date: 'd MMM y, h:mm a') ?? '' } }}
+            </div>
+          }
+
+          @if (openRequest()?.id === r.id) {
+            @let details = openRequest()!;
+            <!-- History, including the reason the receiver gave -->
+            <div class="border rounded-3 p-3 bg-light mt-3">
+              <h4 class="h6 fw-bold">{{ 'myRequests.history' | t }}</h4>
+              <app-request-history [history]="details.history ?? []" />
+            </div>
+
+            @if (details.allowedActions.includes('admin-resolve')) {
+              <!-- Decision: only the two outcomes the API supports, and a reason it requires -->
+              <fieldset class="mt-3">
+                <legend class="form-label fs-6">{{ 'admin.problems.decision' | t }}</legend>
+                <div class="form-check mb-2">
+                  <input class="form-check-input" type="radio" [id]="'received-' + r.id" [name]="'outcome-' + r.id"
+                         value="received" [(ngModel)]="outcome" />
+                  <label class="form-check-label" [for]="'received-' + r.id">{{ 'admin.problems.outcomeReceived' | t }}</label>
+                </div>
+                <div class="form-check mb-2">
+                  <input class="form-check-input" type="radio" [id]="'not-received-' + r.id" [name]="'outcome-' + r.id"
+                         value="not-received" [(ngModel)]="outcome" />
+                  <label class="form-check-label" [for]="'not-received-' + r.id">{{ 'admin.problems.outcomeNotReceived' | t }}</label>
+                </div>
+              </fieldset>
+              <label class="form-label" [for]="'reason-' + r.id">{{ 'admin.problems.reasonLabel' | t }}</label>
+              <textarea class="form-control mb-2" rows="2" maxlength="500" [id]="'reason-' + r.id"
+                        [(ngModel)]="reason" [placeholder]="'admin.problems.reasonPlaceholder' | t"></textarea>
+              <div class="d-flex gap-2">
+                <button type="button" class="btn btn-primary flex-fill" [disabled]="working() || outcome === null || !reason.trim()"
+                        (click)="resolve(details)">
+                  {{ 'admin.problems.resolve' | t }}
+                </button>
+                <button type="button" class="btn btn-outline-secondary" [disabled]="working()" (click)="closeReview()">
+                  {{ 'common.close' | t }}
+                </button>
+              </div>
+            } @else {
+              <button type="button" class="btn btn-outline-secondary mt-2" (click)="closeReview()">{{ 'common.close' | t }}</button>
+            }
+          } @else {
+            <button type="button" class="btn btn-primary mt-3" [disabled]="openingId() === r.id" (click)="review(r)">
+              {{ (openingId() === r.id ? 'common.loading' : 'admin.problems.review') | t }}
+            </button>
+          }
+        </div>
+      </div>
+    }
+  </div>
+  @if (totalCount() > items().length) {
+    <p class="text-secondary small mt-3">{{ 'admin.showingFirst' | t: { shown: items().length, total: totalCount() } }}</p>
+  }
+}

@@ -95,17 +95,7 @@
         <div class="card">
           <div class="card-body p-4">
             <h2 class="h6 text-secondary">{{ 'myRequests.history' | t }}</h2>
-            <ol class="list-unstyled mb-0">
-              @for (h of r.history; track $index) {
-                <li class="border-start border-3 ps-3 pb-2">
-                  <div class="fw-semibold">{{ 'status.' + h.toStatus | t }}</div>
-                  <div class="small text-secondary">{{ h.changedBy }} · {{ h.changedAt | date: 'd MMM y, h:mm a' }}</div>
-                  @if (h.note) {
-                    <div class="small fst-italic">"{{ h.note }}"</div>
-                  }
-                </li>
-              }
-            </ol>
+            <app-request-history [history]="r.history" />
           </div>
         </div>
       }

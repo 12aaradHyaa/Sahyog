@@ -14,10 +14,18 @@ export const authGuard: CanActivateFn = (_route, state) => {
   return inject(Router).createUrlTree(['/login'], { queryParams: { returnUrl: state.url } });
 };
 
-/** Admin pages. */
-export const adminGuard: CanActivateFn = () => {
+/**
+ * Admin pages. Visitors go to the login page first; logged-in members who are not
+ * admins go to the home page. The real protection is on the server: every /api/admin
+ * call checks the Admin role and answers 403 otherwise.
+ */
+export const adminGuard: CanActivateFn = (_route, state) => {
   const auth = inject(AuthService);
-  return auth.isAdmin() ? true : inject(Router).createUrlTree(['/']);
+  const router = inject(Router);
+  if (!auth.isLoggedIn()) {
+    return router.createUrlTree(['/login'], { queryParams: { returnUrl: state.url } });
+  }
+  return auth.isAdmin() ? true : router.createUrlTree(['/']);
 };
 
 /** Login and register pages: a logged-in member does not need them. */

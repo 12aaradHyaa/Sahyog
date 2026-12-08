@@ -6,7 +6,7 @@ dotnet test backend/Sahyog.slnx
 ```
 Needs SQL Server at `.\SQLEXPRESS`. The integration tests create and reset a separate database **`Sahyog_Tests`** (never `Sahyog`). To use another server set `SAHYOG_TEST_CONNECTION`.
 
-## Automated tests (backend): 60 passing (2026-12-08)
+## Automated tests (backend): 63 passing (2026-12-08)
 
 **Unit tests** (`Sahyog.Api.Tests/Unit`, no database)
 - `ResourceRequestTests`: every request status change, quantity reserve/restore, invalid transitions, 7-day Unconfirmed, late confirmation recorded in history, 14-day Expiry, closing a listing, admin resolve/cancel, `allowedActions` for each role.
@@ -23,6 +23,7 @@ Needs SQL Server at `.\SQLEXPRESS`. The integration tests create and reset a sep
 - Max 5 pending requests.
 - Closing a listing rejects pending requests and hides it; approved requests continue, their reserved quantity is not released, and they can still be completed.
 - Dispute -> admin review list -> admin resolves.
+- Admin screens' API (`Admin_rejects_an_organisation_only_with_a_reason_and_the_organisation_sees_it`, `Admin_blocks_with_a_reason_cannot_block_themself_and_can_unblock`, `Admin_sees_a_disputes_history_and_must_give_a_reason_to_resolve_it`): waiting organisations list; reject needs a reason, the organisation sees it and leaves the waiting list; block needs a reason; an admin cannot block themself; blocked filter and reason; unblock makes the old token work again; user list contains no password or token; members get 403 on admin endpoints; an admin reads a dispute's history and `admin-resolve`; resolve without a reason is refused (400); a resolved case leaves the review list.
 - Housekeeping job (`HousekeepingTests`): a pending request older than 14 days becomes Expired (with a history entry), a handed-over one older than 7 days becomes Unconfirmed; ones a day short of the limit stay unchanged. The test moves only those requests' dates back in `Sahyog_Tests` and runs the job once.
 - My Requests (`My_requests_shows_only_my_own_requests_with_the_actions_I_may_take`): each member's `/api/requests/mine` holds only their own requests (a new member gets an empty list); another member gets 404 when opening, cancelling or confirming someone else's request; `allowedActions` is `cancel` while pending and `received`, `not-received` after handover, when cancelling is refused (409); `CreatedAt` and the nullable `HandedOverAt` come back marked as UTC; the giver cannot confirm receipt (403); a cancelled request has no actions and leaves the In progress list.
 - Authorization: requester cannot approve, strangers cannot see requests, non-admins cannot call admin endpoints, anonymous gets 401.
@@ -30,7 +31,7 @@ Needs SQL Server at `.\SQLEXPRESS`. The integration tests create and reset a sep
 - Blocked user cannot log in, old token stops working, listings disappear.
 - Registration validation, duplicate phone in another format, login with different phone format, wrong password.
 
-## Automated tests (frontend): 31 passing (2026-12-08)
+## Automated tests (frontend): 54 passing (2026-12-08)
 Run inside `frontend/`: `npm test -- --watch=false` (Vitest).
 - `app.spec.ts`: the app shell shows the brand and a login button for visitors.
 - `core/errors.spec.ts`: API problem details become friendly messages; field names map to form controls.
@@ -40,9 +41,15 @@ Run inside `frontend/`: `npm test -- --watch=false` (Vitest).
 - `shared/time-ago.pipe.spec.ts`: today / yesterday / days ago / date.
 - `shared/request-actions.spec.ts`: shows exactly the API's allowed actions (never admin ones); a button calls the matching endpoint and passes on the updated request.
 - `features/my-requests/my-requests.spec.ts` (12 tests, API faked with `HttpTestingController`): loading message; the member's requests with item, category, quantity, giver, date and status; empty list; statuses in everyday words with only the API's buttons (an Approved request with no `allowedActions` shows no buttons); cancel only after the confirm button (then the list reloads and the cancelled request leaves In progress); a request moves from In progress to Finished as soon as receipt is confirmed, without a page reload (the API's reloaded In progress list no longer contains it; Finished does); "I have received it" only after the browser's confirm (and nothing sent when the member says no); "I did not receive it" sends the note; a 409 shows the API's message and reloads the list with the new buttons; network error with Try again; "Finished" asks for `filter=Closed`.
+- `core/guards.spec.ts` (3 tests): `adminGuard` sends visitors to login with `returnUrl`, members to home, lets admins in.
+- `features/admin/admin-home.spec.ts` (1 test): three cards linking to the sections with the waiting counts.
+- `features/admin/organisations.spec.ts` (7 tests): asks for Pending organisations and shows name, contact person, phone, email, address; empty state; 403 error with Try again; approve only after confirming, then reload; nothing sent when not confirmed; reject button disabled until a reason is typed, sends the reason; API refusal message shown.
+- `features/admin/users.spec.ts` (5 tests): Active/Blocked/Admin badges and only the matching button (Block or Unblock; none on the admin's own account); search text and "Blocked only" sent to the API; block needs a reason and confirmation, then reload; unblock only after confirming; API refusal shown.
+- `features/admin/problems.spec.ts` (7 tests): asks for `needsReview=true` and shows item, status and both people with phones; empty state; review shows the history with the receiver's reason and the two outcomes; no decision form when the API does not allow `admin-resolve`; resolve needs an outcome and a reason, confirms ("NOT received"), sends `{ itemWasReceived, note }`, reloads; nothing sent when not confirmed; 409 "already closed" message shown.
 - `features/my-requests/request-details.spec.ts` (2 tests): details with giver contact, history and allowed buttons; another member's request (API 404) shows "This request could not be found." and no buttons.
 
 ## Manual checks done
+- 2026-12-08: **Admin screens, access only** (headless Edge, local API and `Sahyog`, read-only): a visitor opening `/admin`, `/admin/users`, `/admin/problems` is sent to the login page with `returnUrl`; the member Test Asha Devi sees no Admin link and is sent to the home page from all four admin addresses; with her own login token the API answers 403 to `GET /api/admin/summary`, `/api/admin/users` and `/api/admin/requests?needsReview=true`. **Not attempted:** opening the admin pages as an admin, approving/rejecting, blocking/unblocking and resolving in the browser, because that needs the admin login (kept in user-secrets; not used without the user's permission) and would change real data (request #9 must stay Disputed). Covered by the automated tests above. No data was created or changed.
 - 2026-12-08: **My Requests, checklist steps 5, 6 and 7** driven in headless Edge (phone width 400 px, plus desktop 1280 px) against the local API and the `Sahyog` database, using the existing test accounts "Test Asha Devi" (requester) and "Test Meera Joshi" (giver) and her existing listing "Children school uniforms" (8 sets).
   - Step 5 **passed**: Asha asked for 2 on the item page -> "You have asked for this item" with "See my request" (-> `/requests/8`) and "All my requests" (-> `/requests`). Status "Waiting for reply", only "Cancel request". Meera's "Requests for my items" showed the request with "You will see their phone number after you approve" and no phone; Approve -> phone +91 92040 02142, Call and WhatsApp shown; listing 8 -> 6 sets. Asha's details then showed "Approved", the giver's phone and address, and only "Cancel request".
   - Step 6 **passed**: Meera "I have given it" (confirm question shown) -> Handed over. Asha's My Requests card showed "Handed over", "Please confirm once you have it", and exactly "I have received it" / "I did not receive it"; confirmed ("Confirm you have received 2 sets of ... from Test Meera Joshi?") -> "Completed", no buttons, shown under Finished; details history has 4 steps (Waiting for reply, Approved, Handed over, Completed) with names and times.
@@ -88,4 +95,6 @@ Run inside `frontend/`: `npm test -- --watch=false` (Vitest).
 - Phone numbers are not verified (no OTP in Version 1).
 - Docker image not yet built locally: Docker Desktop is not installed on the development machine.
 - Frontend in progress (see progress.md): Admin screens not built yet.
-- Checklist step 7's "admin resolves" has not been checked in a browser: the admin screens are not built yet (the API part is covered by `Not_received_goes_to_admin_who_resolves_it`).
+- Checklist step 2 (admin verifies) and step 7's "admin resolves" have not been checked in a browser yet: the admin screens exist now but need the admin login (the API part is covered by integration tests).
+- Admin password reset, hiding a listing and admin cancel have API endpoints and tests but no screen yet.
+- The admin Organisations and Problems pages show the first 50 items (with a "Showing the first 50 of N" note); Users has "Show more".

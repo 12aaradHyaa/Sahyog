@@ -1,0 +1,94 @@
+<app-admin-tabs />
+
+<h2 class="h5 fw-bold">{{ 'admin.org.title' | t }}</h2>
+<p class="text-secondary">{{ 'admin.org.subtitle' | t }}</p>
+
+@if (actionError()) {
+  <div class="alert alert-danger" role="alert">{{ actionError() }}</div>
+}
+@if (error()) {
+  <div class="alert alert-danger d-flex flex-wrap align-items-center gap-2" role="alert">
+    <span class="me-auto">{{ error() }}</span>
+    <button type="button" class="btn btn-sm btn-outline-danger" (click)="load()">{{ 'common.tryAgain' | t }}</button>
+  </div>
+}
+
+@if (loading() && items().length === 0) {
+  <div class="text-center py-5 text-secondary" role="status">
+    <div class="spinner-border text-primary mb-2"></div>
+    <div>{{ 'common.loading' | t }}</div>
+  </div>
+} @else if (!error() && items().length === 0) {
+  <div class="card">
+    <div class="card-body text-center py-5">
+      <i class="bi bi-building-check display-6 text-secondary"></i>
+      <h3 class="h5 fw-bold mt-3">{{ 'admin.org.empty' | t }}</h3>
+      <p class="text-secondary mb-0">{{ 'admin.org.emptyText' | t }}</p>
+    </div>
+  </div>
+} @else {
+  <div class="d-grid gap-3" [class.opacity-50]="loading()">
+    @for (org of items(); track org.id) {
+      <div class="card">
+        <div class="card-body">
+          <div class="d-flex flex-wrap align-items-start gap-2 mb-2">
+            <h3 class="h5 fw-bold mb-0 me-auto"><i class="bi bi-building"></i> {{ org.organisationName }}</h3>
+            <span class="badge rounded-pill text-bg-warning">{{ 'admin.org.waiting' | t }}</span>
+          </div>
+
+          <!-- Everything the organisation gave when it registered -->
+          <dl class="row small mb-2">
+            <dt class="col-sm-4">{{ 'admin.contactPerson' | t }}</dt>
+            <dd class="col-sm-8">{{ org.fullName }}</dd>
+            <dt class="col-sm-4">{{ 'admin.phone' | t }}</dt>
+            <dd class="col-sm-8"><a [href]="'tel:' + org.phone">{{ org.phone | phone }}</a></dd>
+            @if (org.email) {
+              <dt class="col-sm-4">{{ 'admin.email' | t }}</dt>
+              <dd class="col-sm-8">{{ org.email }}</dd>
+            }
+            <dt class="col-sm-4">{{ 'admin.address' | t }}</dt>
+            <dd class="col-sm-8">
+              @if (org.addressLine) {
+                {{ org.addressLine }},
+              }
+              {{ org.area }}, {{ org.districtName }}, {{ org.stateName }} {{ org.pinCode }}
+            </dd>
+            <dt class="col-sm-4">{{ 'admin.joined' | t }}</dt>
+            <dd class="col-sm-8">{{ org.createdAt | date: 'd MMM y' }}</dd>
+          </dl>
+
+          @if (rejectingId() === org.id) {
+            <!-- The reason is required by the API and is shown to the organisation -->
+            <div class="border rounded-3 p-3 bg-light">
+              <label class="form-label" [for]="'reason-' + org.id">{{ 'admin.org.reasonLabel' | t }}</label>
+              <textarea class="form-control mb-2" rows="2" maxlength="500" [id]="'reason-' + org.id"
+                        [(ngModel)]="reason" [placeholder]="'admin.org.reasonPlaceholder' | t"></textarea>
+              <div class="d-flex gap-2">
+                <button type="button" class="btn btn-danger flex-fill" [disabled]="workingId() === org.id || !reason.trim()"
+                        (click)="confirmReject(org)">
+                  {{ 'admin.org.reject' | t }}
+                </button>
+                <button type="button" class="btn btn-outline-secondary" [disabled]="workingId() === org.id"
+                        (click)="rejectingId.set(null)">
+                  {{ 'common.back' | t }}
+                </button>
+              </div>
+            </div>
+          } @else {
+            <div class="d-flex flex-wrap gap-2">
+              <button type="button" class="btn btn-primary flex-fill" [disabled]="workingId() === org.id" (click)="approve(org)">
+                <i class="bi bi-patch-check"></i> {{ 'admin.org.approve' | t }}
+              </button>
+              <button type="button" class="btn btn-outline-danger flex-fill" [disabled]="workingId() === org.id" (click)="startReject(org)">
+                {{ 'admin.org.reject' | t }}
+              </button>
+            </div>
+          }
+        </div>
+      </div>
+    }
+  </div>
+  @if (totalCount() > items().length) {
+    <p class="text-secondary small mt-3">{{ 'admin.showingFirst' | t: { shown: items().length, total: totalCount() } }}</p>
+  }
+}

@@ -1,5 +1,5 @@
 import { Routes } from '@angular/router';
-import { authGuard, guestGuard } from './core/guards';
+import { adminGuard, authGuard, guestGuard } from './core/guards';
 import { Login } from './features/auth/login';
 import { Profile } from './features/auth/profile';
 import { Register } from './features/auth/register';
@@ -24,6 +24,32 @@ export const routes: Routes = [
   { path: 'give/:id/edit', component: ListingForm, canActivate: [authGuard], title: 'Edit listing - Sahyog' },
   { path: 'requests', component: MyRequests, canActivate: [authGuard], title: 'My Requests - Sahyog' },
   { path: 'requests/:id', component: RequestDetails, canActivate: [authGuard], title: 'My request - Sahyog' },
+  // Admin pages. adminGuard only improves the experience; the API checks the Admin role on every call.
+  // loadComponent downloads an admin page only when it is opened, so members never load admin code.
+  {
+    path: 'admin',
+    canActivate: [adminGuard],
+    loadComponent: () => import('./features/admin/admin-home').then((m) => m.AdminHome),
+    title: 'Admin - Sahyog',
+  },
+  {
+    path: 'admin/organisations',
+    canActivate: [adminGuard],
+    loadComponent: () => import('./features/admin/organisations').then((m) => m.AdminOrganisations),
+    title: 'Organisations - Admin - Sahyog',
+  },
+  {
+    path: 'admin/users',
+    canActivate: [adminGuard],
+    loadComponent: () => import('./features/admin/users').then((m) => m.AdminUsers),
+    title: 'Users - Admin - Sahyog',
+  },
+  {
+    path: 'admin/problems',
+    canActivate: [adminGuard],
+    loadComponent: () => import('./features/admin/problems').then((m) => m.AdminProblems),
+    title: 'Problems - Admin - Sahyog',
+  },
   { path: 'login', component: Login, canActivate: [guestGuard], title: 'Log in - Sahyog' },
   { path: 'register', component: Register, canActivate: [guestGuard], title: 'Join Sahyog' },
   { path: 'profile', component: Profile, canActivate: [authGuard], title: 'My profile - Sahyog' },
