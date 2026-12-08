@@ -17,7 +17,7 @@ Tables are created by **EF Core migrations** (C# files in `backend/Sahyog.Api/In
 | `Requests` | A member asking for a listing | `ResourceId`, `RequesterId`, `Quantity` (> 0), `Message`, `Status`, `CreatedAt`, `UpdatedAt`, `HandedOverAt` |
 | `RequestStatusHistory` | Every status change (transparency) | `RequestId`, `FromStatus`, `ToStatus`, `ChangedById` (null = automatic), `Note`, `ChangedAt` |
 
-Enums are stored as **text** (`'Pending'`, `'Organisation'`) so data is readable in SSMS. All times are UTC.
+Enums are stored as **text** (`'Pending'`, `'Organisation'`) so data is readable in SSMS. All times are UTC. SQL Server's `datetime2` does not store that a time is UTC, so `AppDbContext.ConfigureConventions` marks every `DateTime` read back from the database as UTC (a value converter; no column or data change). The API's JSON therefore ends dates with `Z` and the browser shows local time.
 
 ## Relationships
 ```

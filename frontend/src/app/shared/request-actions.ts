@@ -122,6 +122,9 @@ export class RequestActions {
         this.working.set(false);
         this.error.set(errorMessage(err));
         if (err.status === 409) {
+          // The request changed meanwhile, so close the note box: the reloaded request
+          // brings its own (new) list of allowed buttons.
+          this.noteFor.set(null);
           this.changed.emit(null);
         }
       },

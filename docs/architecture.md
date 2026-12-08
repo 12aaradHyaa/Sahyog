@@ -125,6 +125,11 @@ EF Core is an ORM: we write C# classes and LINQ queries, and EF Core writes the 
 - *Listing form*: a new listing starts with the giver's profile location. Editing loads `GET /api/resources/{id}`, keeps its `version` and sends it with `PUT`. If the API answers 409 because a request was approved meanwhile, the form shows the message and a "Load the latest details" button.
 - *Requests for my items*: `GET /api/requests/incoming?filter=Open|Closed|All&resourceId=`. The requester's phone appears only when the API sends it (after approval). `RequestActions` shows the allowed buttons; after an action the updated request from the API replaces the old one. If the API refuses with 409 (for example "Only 1 packs left"), the message is shown and the list reloads.
 
+**My Requests screens** (`features/my-requests`)
+- *List* (`/requests`): `GET /api/requests/mine?filter=Open|Closed|All&page=&pageSize=20`. The API filters by the logged-in member (`RequesterId == me`), so the page only ever receives the member's own requests. Each card shows the item, category, quantity, giver, date, a status badge and one "what happens next" sentence chosen by status (`myRequests.next.<Status>` in `en.ts`; wording only, no rules). `RequestActions` shows the API's `allowedActions` (for a requester: `cancel` while Pending/Approved, `received` / `not-received` after handover or when Unconfirmed). Cancel and "I did not receive it" open a note box with a confirm button; "I have received it" asks "Confirm you have received...?". After success the API's updated request replaces the card at once and the current tab is loaded again, so a request that became Completed or Cancelled moves to Finished (the API's Open/Closed filter decides, not Angular); after a 409 the message is shown and the list reloads.
+- *Details* (`/requests/:id`): `GET /api/requests/{id}` (includes `history`). Shows the giver's phone and address only when the API sent them. For someone else's request the API answers 404 and the page shows "This request could not be found." If a giver opens a request for their own item, the page shows the asker instead and links to Give Help.
+- Nothing is completed automatically: a request only becomes Completed when the requester presses "I have received it" (or an admin resolves a dispute).
+
 **Editing a listing safely (optimistic concurrency)**
 `ResourceService.UpdateAsync` compares the form's `version` with the listing's `RowVersion`. Different -> 409 "This item changed while you were editing". Same -> save; SQL Server also checks the row version in the UPDATE, so a change in the same instant still gives 409.
 
@@ -201,13 +206,13 @@ Three kinds of folders under `src/app`, the usual Angular layout:
 | `app/features/auth/` | `login`, `register` (person or organisation), `profile` (edit details, change password). |
 | `app/features/find-help/` | `find-help` (search box, category chips, location filters, results with "Show more"), `resource-details` (item, giver contact, "Ask for this item" form), `find-help-filters` (remembers the last search; starts with the member's district). |
 | `app/features/give-help/` | `my-listings` (status, waiting requests, edit / close / show again), `listing-form` (new + edit, sends `version`), `incoming-requests` (requests for my items, Open/Finished/All, one listing via `?resourceId=`), `give-tabs`. |
+| `app/features/my-requests/` | `my-requests` (`/requests`: things I asked for, In progress/Finished/All, "what happens next" text, the allowed buttons), `request-details` (`/requests/:id`: item, giver contact, my message, buttons, full history). |
 | `app/features/not-found/` | `not-found`: shown for any unknown address. |
 
-**Features: planned** (the API for both already exists)
+**Features: planned** (the API already exists)
 
 | Folder | Pages |
 |---|---|
-| `app/features/my-requests/` | Requests I made: details, history, actions (reuses `shared/request-actions`). |
 | `app/features/admin/` | Admin dashboard: organisations, users, hidden listings, request review. |
 
 | Other | |

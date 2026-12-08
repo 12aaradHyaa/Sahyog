@@ -1,5 +1,6 @@
 using Microsoft.AspNetCore.Identity.EntityFrameworkCore;
 using Microsoft.EntityFrameworkCore;
+using Microsoft.EntityFrameworkCore.Storage.ValueConversion;
 using Sahyog.Api.Domain;
 
 namespace Sahyog.Api.Infrastructure.Data;
@@ -23,7 +24,19 @@ public class AppDbContext(DbContextOptions<AppDbContext> options) : IdentityDbCo
         configurationBuilder.Properties<AccountType>().HaveConversion<string>().HaveMaxLength(20);
         configurationBuilder.Properties<OrganisationStatus>().HaveConversion<string>().HaveMaxLength(20);
         configurationBuilder.Properties<RequestStatus>().HaveConversion<string>().HaveMaxLength(20);
+
+        // We always save times in UTC, but SQL Server's datetime2 does not remember that, so EF Core
+        // reads them back as "unspecified". Mark them as UTC again, so the JSON ends with "Z" and the
+        // browser converts them to the user's local time (otherwise India would see times 5.5 hours early).
+        // This only changes how values are read; the columns and the stored data stay the same.
+        configurationBuilder.Properties<DateTime>().HaveConversion<UtcDateTimeConverter>();
+        configurationBuilder.Properties<DateTime?>().HaveConversion<UtcDateTimeConverter>();
     }
+
+    /// <summary>Saves a DateTime unchanged and marks it as UTC when it is read from the database.</summary>
+    private class UtcDateTimeConverter() : ValueConverter<DateTime, DateTime>(
+        value => value,
+        value => DateTime.SpecifyKind(value, DateTimeKind.Utc));
 
     protected override void OnModelCreating(ModelBuilder builder)
     {

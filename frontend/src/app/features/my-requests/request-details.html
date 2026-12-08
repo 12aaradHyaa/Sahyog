@@ -1,0 +1,114 @@
+<a routerLink="/requests" class="btn btn-link px-0 mb-2"><i class="bi bi-chevron-left"></i> {{ 'myRequests.back' | t }}</a>
+
+@if (loading() && !request()) {
+  <div class="text-center py-5 text-secondary" role="status">
+    <div class="spinner-border text-primary mb-2"></div>
+    <div>{{ 'common.loading' | t }}</div>
+  </div>
+} @else if (error() && !request()) {
+  <!-- For example "This request could not be found." (also for someone else's request) -->
+  <div class="alert alert-danger d-flex flex-wrap align-items-center gap-2" role="alert">
+    <span class="me-auto">{{ error() }}</span>
+    <button type="button" class="btn btn-sm btn-outline-danger" (click)="load()">{{ 'common.tryAgain' | t }}</button>
+  </div>
+} @else if (request(); as r) {
+  <!-- The other person: the giver when I asked, the asker when it is a request for my item -->
+  @let isMyItem = r.viewerRole === 'Provider';
+  @let other = isMyItem ? r.requester : r.provider;
+
+  @if (isMyItem) {
+    <div class="alert alert-light border d-flex flex-wrap align-items-center gap-2 py-2">
+      <span class="me-auto">{{ 'myRequests.yourItemNotice' | t }}</span>
+      <a routerLink="/give/requests" class="btn btn-sm btn-outline-primary">{{ 'give.tabRequests' | t }}</a>
+    </div>
+  }
+
+  <div class="row g-3" [class.opacity-50]="loading()">
+    <div class="col-lg-7">
+      <div class="card">
+        <div class="card-body p-4">
+          <!-- What was asked for -->
+          <div class="d-flex flex-wrap align-items-start gap-2 mb-2">
+            <div class="me-auto">
+              <div class="small text-secondary">
+                <i class="bi" [class]="'bi-' + r.resource.categoryIcon"></i> {{ r.resource.categoryName }}
+              </div>
+              <h1 class="h4 fw-bold mb-0">{{ r.resource.title }}</h1>
+            </div>
+            <app-status-badge [status]="r.status" />
+          </div>
+          <div class="fs-5">
+            {{ (isMyItem ? 'give.asksFor' : 'myRequests.youAsked') | t: { quantity: r.quantity, unit: r.resource.unit } }}
+          </div>
+          <div class="small text-secondary mb-3">
+            {{ 'myRequests.askedOn' | t: { date: (r.createdAt | date: 'd MMM y, h:mm a') ?? '' } }}
+          </div>
+
+          @if (r.message) {
+            <div class="small text-secondary">{{ (isMyItem ? 'myRequests.theirMessage' : 'myRequests.message') | t }}</div>
+            <blockquote class="border-start border-3 ps-2 mb-3 fst-italic">"{{ r.message }}"</blockquote>
+          }
+
+          <!-- What happens next, in everyday words (only for my own requests) -->
+          @if (!isMyItem) {
+            <p class="bg-light rounded-3 p-3">
+              <i class="bi bi-info-circle"></i> {{ 'myRequests.next.' + r.status | t }}
+            </p>
+          }
+
+          @if (error()) {
+            <div class="alert alert-danger py-2" role="alert">{{ error() }}</div>
+          }
+          <app-request-actions [request]="r" (changed)="onChanged($event)" />
+        </div>
+      </div>
+    </div>
+
+    <div class="col-lg-5 d-grid gap-3 align-content-start">
+      <!-- Contact: only what the API sent (the asker's phone is only shared after approval) -->
+      <div class="card">
+        <div class="card-body p-4">
+          <h2 class="h6 text-secondary">{{ (isMyItem ? 'myRequests.askedBy' : 'myRequests.giver') | t }}</h2>
+          <div class="d-flex flex-wrap align-items-center gap-2">
+            <i class="bi" [class]="other.isOrganisation ? 'bi-building' : 'bi-person'"></i>
+            <span class="fw-semibold">{{ other.displayName }}</span>
+            @if (other.isVerified) {
+              <span class="badge text-bg-success"><i class="bi bi-patch-check-fill"></i> {{ 'common.verified' | t }}</span>
+            }
+          </div>
+          <div class="small text-secondary"><i class="bi bi-geo-alt"></i> {{ other.area }}, {{ other.districtName }}</div>
+          @if (other.addressLine) {
+            <div class="small mt-1">{{ other.addressLine }}</div>
+          }
+          @if (other.phone; as phone) {
+            <div class="d-flex flex-wrap align-items-center gap-2 mt-2">
+              <span><i class="bi bi-telephone"></i> {{ phone | phone }}</span>
+              <a class="btn btn-sm btn-primary" [href]="'tel:' + phone"><i class="bi bi-telephone-fill"></i> {{ 'details.call' | t }}</a>
+              <a class="btn btn-sm btn-outline-success" [href]="whatsAppLink(phone)" target="_blank" rel="noopener"><i class="bi bi-whatsapp"></i> WhatsApp</a>
+            </div>
+          }
+        </div>
+      </div>
+
+      <!-- History: every status change, oldest first (the transparency record) -->
+      @if (r.history && r.history.length > 0) {
+        <div class="card">
+          <div class="card-body p-4">
+            <h2 class="h6 text-secondary">{{ 'myRequests.history' | t }}</h2>
+            <ol class="list-unstyled mb-0">
+              @for (h of r.history; track $index) {
+                <li class="border-start border-3 ps-3 pb-2">
+                  <div class="fw-semibold">{{ 'status.' + h.toStatus | t }}</div>
+                  <div class="small text-secondary">{{ h.changedBy }} · {{ h.changedAt | date: 'd MMM y, h:mm a' }}</div>
+                  @if (h.note) {
+                    <div class="small fst-italic">"{{ h.note }}"</div>
+                  }
+                </li>
+              }
+            </ol>
+          </div>
+        </div>
+      }
+    </div>
+  </div>
+}

@@ -297,6 +297,58 @@ public class ApiWorkflowTests(SahyogApiFactory factory)
             .History!.Last().ChangedBy);
     }
 
+    // ---------- My Requests ----------
+
+    [Fact]
+    public async Task My_requests_shows_only_my_own_requests_with_the_actions_I_may_take()
+    {
+        var (giver, _) = await users.RegisterAsync();
+        var (asha, _) = await users.RegisterAsync();
+        var (ravi, _) = await users.RegisterAsync();
+        var (newcomer, _) = await users.RegisterAsync();
+        var listing = await users.CreateListingAsync(giver, quantity: 10);
+        var ashaRequest = await AskAsync(asha, listing.Id, 2);
+        var raviRequest = await AskAsync(ravi, listing.Id, 1);
+
+        // Each member sees only their own request, with the button they may press now
+        var ashaList = await asha.GetFromJsonAsync<PagedResult<RequestDto>>("/api/requests/mine?filter=All", SahyogApiFactory.Json);
+        var mine = Assert.Single(ashaList!.Items);
+        Assert.Equal(ashaRequest.Id, mine.Id);
+        Assert.Equal(ViewerRole.Requester, mine.ViewerRole);
+        Assert.Equal(["cancel"], mine.AllowedActions);
+        // Dates come back marked as UTC ("...Z" in the JSON), so the browser shows the right local time
+        Assert.Equal(DateTimeKind.Utc, mine.CreatedAt.Kind);
+        var raviList = await ravi.GetFromJsonAsync<PagedResult<RequestDto>>("/api/requests/mine?filter=All", SahyogApiFactory.Json);
+        Assert.Equal(raviRequest.Id, Assert.Single(raviList!.Items).Id);
+
+        // A member with no requests gets an empty list
+        var newcomerList = await newcomer.GetFromJsonAsync<PagedResult<RequestDto>>("/api/requests/mine?filter=All", SahyogApiFactory.Json);
+        Assert.Empty(newcomerList!.Items);
+
+        // Another member can neither open nor act on Asha's request (404, so they cannot tell it exists)
+        Assert.Equal(HttpStatusCode.NotFound, (await ravi.GetAsync($"/api/requests/{ashaRequest.Id}")).StatusCode);
+        Assert.Equal(HttpStatusCode.NotFound, (await ravi.PostJsonAsync($"/api/requests/{ashaRequest.Id}/cancel", new RequestNote())).StatusCode);
+        Assert.Equal(HttpStatusCode.NotFound, (await ravi.PostJsonAsync($"/api/requests/{ashaRequest.Id}/received")).StatusCode);
+
+        // After handover the requester may confirm or report a problem, but no longer cancel
+        await (await giver.PostJsonAsync($"/api/requests/{ashaRequest.Id}/approve")).ReadAsync<RequestDto>();
+        await (await giver.PostJsonAsync($"/api/requests/{ashaRequest.Id}/handed-over")).ReadAsync<RequestDto>();
+        var handedOver = await asha.GetFromJsonAsync<RequestDto>($"/api/requests/{ashaRequest.Id}", SahyogApiFactory.Json);
+        Assert.Equal(["received", "not-received"], handedOver!.AllowedActions);
+        Assert.Equal(DateTimeKind.Utc, handedOver.HandedOverAt!.Value.Kind); // nullable dates are marked as UTC too
+        Assert.Equal(HttpStatusCode.Conflict, (await asha.PostJsonAsync($"/api/requests/{ashaRequest.Id}/cancel", new RequestNote())).StatusCode);
+
+        // Only the person who asked can confirm receipt; the giver cannot complete it for them
+        Assert.Equal(HttpStatusCode.Forbidden, (await giver.PostJsonAsync($"/api/requests/{ashaRequest.Id}/received")).StatusCode);
+
+        // Cancelling a pending request moves it to the finished list with no buttons left
+        var cancelled = await (await ravi.PostJsonAsync($"/api/requests/{raviRequest.Id}/cancel", new RequestNote())).ReadAsync<RequestDto>();
+        Assert.Equal(RequestStatus.Cancelled, cancelled.Status);
+        Assert.Empty(cancelled.AllowedActions);
+        var raviOpen = await ravi.GetFromJsonAsync<PagedResult<RequestDto>>("/api/requests/mine", SahyogApiFactory.Json);
+        Assert.Empty(raviOpen!.Items);
+    }
+
     // ---------- Authorization ----------
 
     [Fact]

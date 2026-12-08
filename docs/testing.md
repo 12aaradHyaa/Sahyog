@@ -6,11 +6,12 @@ dotnet test backend/Sahyog.slnx
 ```
 Needs SQL Server at `.\SQLEXPRESS`. The integration tests create and reset a separate database **`Sahyog_Tests`** (never `Sahyog`). To use another server set `SAHYOG_TEST_CONNECTION`.
 
-## Automated tests (backend): 57 passing (2026-12-06)
+## Automated tests (backend): 60 passing (2026-12-08)
 
 **Unit tests** (`Sahyog.Api.Tests/Unit`, no database)
 - `ResourceRequestTests`: every request status change, quantity reserve/restore, invalid transitions, 7-day Unconfirmed, late confirmation recorded in history, 14-day Expiry, closing a listing, admin resolve/cancel, `allowedActions` for each role.
 - `PhoneNumberTests`: accepted and rejected phone formats.
+- `UtcDateTimeTests`: inspects the EF Core model (no database): every `DateTime` and `DateTime?` property (including `HandedOverAt`) has the UTC converter and keeps column type `datetime2`; reading keeps the same clock value and only marks it UTC; saving passes the value through unchanged; Identity's `LockoutEnd` (`DateTimeOffset`) has no converter.
 
 **Integration tests** (`Sahyog.Api.Tests/Integration`, real API + SQL Server)
 - Full journey: list -> search -> request -> approve -> handed over -> received, including all privacy rules (anonymous vs member vs giver).
@@ -23,12 +24,13 @@ Needs SQL Server at `.\SQLEXPRESS`. The integration tests create and reset a sep
 - Closing a listing rejects pending requests and hides it; approved requests continue, their reserved quantity is not released, and they can still be completed.
 - Dispute -> admin review list -> admin resolves.
 - Housekeeping job (`HousekeepingTests`): a pending request older than 14 days becomes Expired (with a history entry), a handed-over one older than 7 days becomes Unconfirmed; ones a day short of the limit stay unchanged. The test moves only those requests' dates back in `Sahyog_Tests` and runs the job once.
+- My Requests (`My_requests_shows_only_my_own_requests_with_the_actions_I_may_take`): each member's `/api/requests/mine` holds only their own requests (a new member gets an empty list); another member gets 404 when opening, cancelling or confirming someone else's request; `allowedActions` is `cancel` while pending and `received`, `not-received` after handover, when cancelling is refused (409); `CreatedAt` and the nullable `HandedOverAt` come back marked as UTC; the giver cannot confirm receipt (403); a cancelled request has no actions and leaves the In progress list.
 - Authorization: requester cannot approve, strangers cannot see requests, non-admins cannot call admin endpoints, anonymous gets 401.
 - Organisation cannot list until verified; verified badge and address shown.
 - Blocked user cannot log in, old token stops working, listings disappear.
 - Registration validation, duplicate phone in another format, login with different phone format, wrong password.
 
-## Automated tests (frontend)
+## Automated tests (frontend): 31 passing (2026-12-08)
 Run inside `frontend/`: `npm test -- --watch=false` (Vitest).
 - `app.spec.ts`: the app shell shows the brand and a login button for visitors.
 - `core/errors.spec.ts`: API problem details become friendly messages; field names map to form controls.
@@ -37,8 +39,19 @@ Run inside `frontend/`: `npm test -- --watch=false` (Vitest).
 - `features/find-help/find-help-filters.spec.ts`: visitors start with no location, members with their own district; last search remembered, reset for a different member.
 - `shared/time-ago.pipe.spec.ts`: today / yesterday / days ago / date.
 - `shared/request-actions.spec.ts`: shows exactly the API's allowed actions (never admin ones); a button calls the matching endpoint and passes on the updated request.
+- `features/my-requests/my-requests.spec.ts` (12 tests, API faked with `HttpTestingController`): loading message; the member's requests with item, category, quantity, giver, date and status; empty list; statuses in everyday words with only the API's buttons (an Approved request with no `allowedActions` shows no buttons); cancel only after the confirm button (then the list reloads and the cancelled request leaves In progress); a request moves from In progress to Finished as soon as receipt is confirmed, without a page reload (the API's reloaded In progress list no longer contains it; Finished does); "I have received it" only after the browser's confirm (and nothing sent when the member says no); "I did not receive it" sends the note; a 409 shows the API's message and reloads the list with the new buttons; network error with Try again; "Finished" asks for `filter=Closed`.
+- `features/my-requests/request-details.spec.ts` (2 tests): details with giver contact, history and allowed buttons; another member's request (API 404) shows "This request could not be found." and no buttons.
 
 ## Manual checks done
+- 2026-12-08: **My Requests, checklist steps 5, 6 and 7** driven in headless Edge (phone width 400 px, plus desktop 1280 px) against the local API and the `Sahyog` database, using the existing test accounts "Test Asha Devi" (requester) and "Test Meera Joshi" (giver) and her existing listing "Children school uniforms" (8 sets).
+  - Step 5 **passed**: Asha asked for 2 on the item page -> "You have asked for this item" with "See my request" (-> `/requests/8`) and "All my requests" (-> `/requests`). Status "Waiting for reply", only "Cancel request". Meera's "Requests for my items" showed the request with "You will see their phone number after you approve" and no phone; Approve -> phone +91 92040 02142, Call and WhatsApp shown; listing 8 -> 6 sets. Asha's details then showed "Approved", the giver's phone and address, and only "Cancel request".
+  - Step 6 **passed**: Meera "I have given it" (confirm question shown) -> Handed over. Asha's My Requests card showed "Handed over", "Please confirm once you have it", and exactly "I have received it" / "I did not receive it"; confirmed ("Confirm you have received 2 sets of ... from Test Meera Joshi?") -> "Completed", no buttons, shown under Finished; details history has 4 steps (Waiting for reply, Approved, Handed over, Completed) with names and times.
+  - Step 7 **partly passed**: second request (#9, 2 sets) asked, approved and handed over in the browser; Asha opened it from the list, "I did not receive it" opened the note box, "Report problem" -> "Problem reported", no buttons left, note in the history. **"Admin resolves" not attempted**: there is no admin screen yet and the admin password is kept in user-secrets; request #9 stays Disputed (it appears in the admin review list).
+  - Privacy **passed**: Asha opening `/requests/7` (Test John Dsouza's request) and `/requests/99999` -> "This request could not be found.", no request details or buttons; her All tab lists only her 3 requests. Visitors opening `/requests` or `/requests/7` go to the login page with `returnUrl`. A member with no requests of their own (Meera) sees "No requests here" + "Find items".
+  - Navigation **passed**: phone bottom bar and desktop top bar "My Requests" open `/requests` and are highlighted; item page links as above; "See details" opens the details page; "Back to My Requests" returns.
+  - Not attempted in the browser: cancelling (not part of steps 5-7; covered by frontend and backend automated tests). Asha's older Rice request (#1, Approved) was left untouched.
+  - Problems found and fixed: (1) all dates were shown 5.5 hours early (6:25 PM showed as 12:55 PM) because the API sent UTC times without `Z`; fixed in `AppDbContext` (see `database.md`), checked again in the browser and by an assertion in the My Requests integration test. (2) A giver opening a request for their own item saw the asker's message labelled "Your message"; now "Their message".
+  - Test data created in `Sahyog`: requests #8 (Completed) and #9 (Disputed) from Test Asha Devi on listing 5, with their history rows; listing 5 "Children school uniforms" now has 4 sets available (2 given in #8, 2 still reserved by the disputed #9). Nothing was deleted or cleaned up.
 - 2026-12-06: EF Core warning "row limiting operator ('Skip'/'Take') without an 'OrderBy'" (event 10102) came from the housekeeping job's `Take(500)`. Added `OrderBy(r => r.Id)`. Checked with test logs: the warning appears without the line and is gone with it.
 - 2026-12-06: Reported "My listings shows Pune and Mumbai items for Test Meera Joshi". Checked the local `Sahyog` database (read-only): all 7 listings, including the 4 Pune + 1 Mumbai items from the 2026-12-05 Find Help check and the Pune pads item, are owned by the one "Test Meera Joshi" account, because those checks created them as that user. The API filter (`OwnerId == me`) is correct; not a code bug. Added an integration test for it.
 - 2026-12-05: Give Help driven in headless Edge (phone width) as the test giver, other people played through the API:
@@ -74,4 +87,5 @@ Run inside `frontend/`: `npm test -- --watch=false` (Vitest).
 - District list is hand-updated from a 2019 public dataset, not checked against the official LGD directory. A few recently created districts (for example in Assam, Gujarat, Delhi) may be missing.
 - Phone numbers are not verified (no OTP in Version 1).
 - Docker image not yet built locally: Docker Desktop is not installed on the development machine.
-- Frontend in progress (see progress.md).
+- Frontend in progress (see progress.md): Admin screens not built yet.
+- Checklist step 7's "admin resolves" has not been checked in a browser: the admin screens are not built yet (the API part is covered by `Not_received_goes_to_admin_who_resolves_it`).

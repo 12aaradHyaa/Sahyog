@@ -1,0 +1,85 @@
+<h1 class="page-title">{{ 'nav.myRequests' | t }}</h1>
+<p class="text-secondary">{{ 'myRequests.subtitle' | t }}</p>
+
+<!-- In progress / Finished / All -->
+<div class="btn-group w-100 mb-3" role="group" [attr.aria-label]="'myRequests.filterLabel' | t">
+  @for (f of filters; track f) {
+    <button type="button" class="btn" [class.btn-primary]="filter() === f" [class.btn-outline-primary]="filter() !== f"
+            [attr.aria-pressed]="filter() === f" (click)="chooseFilter(f)">
+      {{ 'requests.filter' + f | t }}
+    </button>
+  }
+</div>
+
+@if (error()) {
+  <div class="alert alert-danger d-flex flex-wrap align-items-center gap-2" role="alert">
+    <span class="me-auto">{{ error() }}</span>
+    <button type="button" class="btn btn-sm btn-outline-danger" (click)="reload()">{{ 'common.tryAgain' | t }}</button>
+  </div>
+}
+
+@if (loading() && items().length === 0) {
+  <div class="text-center py-5 text-secondary" role="status">
+    <div class="spinner-border text-primary mb-2"></div>
+    <div>{{ 'common.loading' | t }}</div>
+  </div>
+} @else if (!error() && items().length === 0) {
+  <div class="card">
+    <div class="card-body text-center py-5">
+      <i class="bi bi-inbox display-6 text-secondary"></i>
+      <h2 class="h5 fw-bold mt-3">{{ 'myRequests.empty' | t }}</h2>
+      <p class="text-secondary">{{ 'myRequests.emptyText' | t }}</p>
+      <a routerLink="/find" class="btn btn-primary">{{ 'myRequests.findItems' | t }}</a>
+    </div>
+  </div>
+} @else {
+  <div class="d-grid gap-3" [class.opacity-50]="loading()">
+    @for (r of items(); track r.id) {
+      <div class="card">
+        <div class="card-body">
+          <!-- What I asked for, and its status -->
+          <div class="d-flex flex-wrap align-items-start gap-2 mb-2">
+            <div class="me-auto">
+              <div class="small text-secondary">
+                <i class="bi" [class]="'bi-' + r.resource.categoryIcon"></i> {{ r.resource.categoryName }}
+              </div>
+              <h2 class="h5 fw-bold mb-0">{{ r.resource.title }}</h2>
+              <div>{{ 'myRequests.youAsked' | t: { quantity: r.quantity, unit: r.resource.unit } }}</div>
+            </div>
+            <app-status-badge [status]="r.status" />
+          </div>
+
+          <!-- Who is giving it and when I asked -->
+          <div class="d-flex flex-wrap align-items-center gap-2">
+            <i class="bi" [class]="r.provider.isOrganisation ? 'bi-building' : 'bi-person'"></i>
+            <span>{{ 'myRequests.from' | t: { name: r.provider.displayName } }}</span>
+            @if (r.provider.isVerified) {
+              <span class="badge text-bg-success"><i class="bi bi-patch-check-fill"></i> {{ 'common.verified' | t }}</span>
+            }
+          </div>
+          <div class="small text-secondary">
+            {{ 'myRequests.askedOn' | t: { date: (r.createdAt | date: 'd MMM y') ?? '' } }}
+          </div>
+
+          <!-- What happens next, in everyday words -->
+          <p class="small bg-light rounded-3 p-2 my-2">
+            <i class="bi bi-info-circle"></i> {{ 'myRequests.next.' + r.status | t }}
+          </p>
+
+          <app-request-actions [request]="r" (changed)="onChanged($event)" />
+
+          <a [routerLink]="['/requests', r.id]" class="btn btn-link px-0 mt-1">
+            {{ 'myRequests.seeDetails' | t }} <i class="bi bi-chevron-right"></i>
+          </a>
+        </div>
+      </div>
+    }
+  </div>
+  @if (hasMore()) {
+    <div class="text-center mt-4">
+      <button type="button" class="btn btn-outline-primary px-5" [disabled]="loading()" (click)="loadMore()">
+        {{ (loading() ? 'common.loading' : 'common.loadMore') | t }}
+      </button>
+    </div>
+  }
+}

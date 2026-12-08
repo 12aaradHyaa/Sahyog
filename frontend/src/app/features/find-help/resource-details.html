@@ -109,7 +109,8 @@
           } @else if (r.myOpenRequestId) {
             <h2 class="h5 fw-bold"><i class="bi bi-check-circle-fill text-success"></i> {{ 'details.alreadyAsked' | t }}</h2>
             <p class="text-secondary">{{ 'details.alreadyAskedText' | t }}</p>
-            <a [routerLink]="['/requests', r.myOpenRequestId]" class="btn btn-primary w-100">{{ 'details.seeMyRequest' | t }}</a>
+            <a [routerLink]="['/requests', r.myOpenRequestId]" class="btn btn-primary w-100 mb-2">{{ 'details.seeMyRequest' | t }}</a>
+            <a routerLink="/requests" class="btn btn-outline-primary w-100">{{ 'details.allMyRequests' | t }}</a>
           } @else if (!auth.isLoggedIn()) {
             <h2 class="h5 fw-bold">{{ 'details.askTitle' | t }}</h2>
             <p class="text-secondary">{{ 'details.loginToAsk' | t }}</p>
