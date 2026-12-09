@@ -261,3 +261,59 @@ textarea.form-control {
 .quantity input[type='number'] {
   -moz-appearance: textfield;
 }
+
+/* ----- Sahyog Sehat ----- */
+
+/* Category label in the warm saffron accent */
+.sehat-category {
+  background: var(--sahyog-saffron-light);
+  color: #7a4a00;
+  border: 1px solid var(--sahyog-saffron);
+}
+
+/* Floating preview: bottom right, above the phone tab bar (about 64px tall) and below pop-up messages */
+.sehat-preview {
+  position: fixed;
+  z-index: 1020;
+  right: 12px;
+  bottom: 76px;
+  width: min(280px, calc(100vw - 24px));
+  display: flex;
+  align-items: flex-start;
+  gap: 8px;
+  padding: 10px 12px;
+  background: #fff;
+  border: 1px solid var(--sahyog-saffron);
+  border-left: 4px solid var(--sahyog-saffron);
+  border-radius: var(--bs-border-radius-lg);
+}
+
+.sehat-preview .min-w-0 {
+  min-width: 0;
+}
+
+/* At most two lines of the title */
+.sehat-preview-title {
+  display: -webkit-box;
+  -webkit-line-clamp: 2;
+  -webkit-box-orient: vertical;
+  overflow: hidden;
+}
+
+@media (min-width: 768px) {
+  .sehat-preview {
+    right: 24px;
+    bottom: 24px;
+  }
+}
+
+/* While the preview is showing, leave room under the page so it never covers the last buttons */
+.page.with-sehat-preview {
+  padding-bottom: 180px !important;
+}
+
+@media (min-width: 768px) {
+  .page.with-sehat-preview {
+    padding-bottom: 8rem !important;
+  }
+}

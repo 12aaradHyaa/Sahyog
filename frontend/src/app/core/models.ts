@@ -244,3 +244,31 @@ export interface AdminUser {
   blockedReason: string | null;
   createdAt: string;
 }
+
+// ----- Sahyog Sehat -----
+
+export type SehatCategory = 'HomemadeRecipes' | 'HealthFactsAndNews' | 'InspiringStories' | 'WellnessTips';
+
+export interface SehatArticle {
+  id: number;
+  category: SehatCategory;
+  title: string;
+  /** Plain text; line breaks are kept when shown. */
+  content: string;
+  /** Null while the article is a draft. */
+  publishedAt: string | null;
+  updatedAt: string;
+  isFeatured: boolean;
+}
+
+/** What the admin editor loads: the article everyone sees now and the unpublished draft. */
+export interface SehatAdminView {
+  featured: SehatArticle | null;
+  draft: SehatArticle | null;
+}
+
+export interface SaveSehatArticleBody {
+  category: SehatCategory;
+  title: string;
+  content: string;
+}

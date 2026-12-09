@@ -16,6 +16,7 @@ Tables are created by **EF Core migrations** (C# files in `backend/Sahyog.Api/In
 | `Resources` | Listings (Give Help) | `OwnerId`, `CategoryId`, `Title`, `Description`, `QuantityAvailable` (>= 0, check constraint), `Unit`, location columns, `AddressLine`, `Latitude`/`Longitude` (unused, future maps), `IsActive`, `DeactivationNote` (admin reason), `RowVersion` |
 | `Requests` | A member asking for a listing | `ResourceId`, `RequesterId`, `Quantity` (> 0), `Message`, `Status`, `CreatedAt`, `UpdatedAt`, `HandedOverAt` |
 | `RequestStatusHistory` | Every status change (transparency) | `RequestId`, `FromStatus`, `ToStatus`, `ChangedById` (null = automatic), `Note`, `ChangedAt` |
+| `SehatArticles` | Sahyog Sehat articles | `Category` (text), `Title` (150), `Content` (plain text, up to 10000), `PublishedAt` (null = draft), `IsFeatured` (the one shown to everyone), `CreatedAt`, `UpdatedAt`. Replaced articles stay in the table but are not shown. |
 
 Enums are stored as **text** (`'Pending'`, `'Organisation'`) so data is readable in SSMS. All times are UTC. SQL Server's `datetime2` does not store that a time is UTC, so `AppDbContext.ConfigureConventions` marks every `DateTime` read back from the database as UTC (a value converter; no column or data change). The API's JSON therefore ends dates with `Z` and the browser shows local time.
 
@@ -35,6 +36,7 @@ Deletes are `NO ACTION` except history, so records are never silently removed.
 - Check constraints: `QuantityAvailable >= 0`, `Quantity > 0`.
 - Unique phone number (`IX_AspNetUsers_PhoneNumber`), unique user name.
 - Search indexes on (`IsActive`, `DistrictId`, `CreatedAt`) and (`IsActive`, `StateId`, `CreatedAt`).
+- `UX_SehatArticles_OneFeatured`: unique on `IsFeatured` **where** `IsFeatured = 1`. At most one featured Sahyog Sehat article. Publishing therefore saves in two steps inside one transaction: first the old article stops being featured, then the new one becomes featured.
 
 ## Seed data (inserted on startup only if missing; never updated or deleted)
 - States/districts from `Infrastructure/Data/SeedData/india-locations.json`. Source: a public GitHub dataset (sab99r/Indian-States-And-Districts, ~2019) **updated by hand** for later changes (Andhra Pradesh's 26 districts, Ladakh UT, the Dadra & Nagar Haveli and Daman & Diu merger, new districts in Tamil Nadu, Rajasthan, Chhattisgarh, MP, Telangana, WB, Karnataka, Punjab, Mizoram, Meghalaya, Nagaland, Arunachal, Sikkim renames; Andaman & Nicobar added). Not verified against the official LGD directory; see known issues in `testing.md`.
@@ -47,6 +49,7 @@ Deletes are `NO ACTION` except history, so records are never silently removed.
 | Migration | What it does | Applied to local `Sahyog` |
 |---|---|---|
 | `InitialCreate` | Creates all tables above | Yes, 2026-12-04 (database was empty; script reviewed: only CREATE statements) |
+| `AddSehatArticles` | Creates `SehatArticles` and `UX_SehatArticles_OneFeatured` | Yes, 2026-12-08, with the user's approval. Row counts and checksums of every existing table were identical before and after. Script reviewed 2026-12-08: one `CREATE TABLE`, one `CREATE UNIQUE INDEX`, one row in `__EFMigrationsHistory`; no DROP, ALTER or change to existing tables. Applied automatically to `Sahyog_Tests` by the tests. |
 
 ### Safe workflow for a new migration
 ```

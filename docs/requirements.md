@@ -66,7 +66,7 @@ Business rules:
 
 **Must have (Version 1)**: registration/login/profile; Give Help (create/edit/close listings); Find Help (search, state/district/PIN/category filters, defaults to the user's district); request; approve/reject; handover + receipt confirmation; dispute flow; My Requests; basic admin (organisations, users, requests, disputes); Docker deployment with a public URL.
 
-**Should have**: health awareness corner (admin articles, plain text), admin password reset (done), listing hide by admin (done).
+**Should have**: health awareness corner, built as **Sahyog Sehat** (one featured plain-text article at a time, four categories, written and published by admins; readable by everyone, including visitors), admin password reset (done), listing hide by admin (done).
 
 **Nice to have / later**: Hindi (code is ready for translations), maps (latitude/longitude columns exist, unused), SMS OTP, self-service password reset, listing photos, CI/CD, rich text articles.
 

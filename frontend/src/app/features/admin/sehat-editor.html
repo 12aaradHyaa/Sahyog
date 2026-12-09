@@ -1,0 +1,108 @@
+<app-admin-tabs />
+
+<h2 class="h5 fw-bold">{{ 'admin.sehat.title' | t }}</h2>
+<p class="text-secondary">{{ 'admin.sehat.subtitle' | t }}</p>
+
+@if (loading() && !view()) {
+  <div class="text-center py-5 text-secondary" role="status">
+    <div class="spinner-border text-primary mb-2"></div>
+    <div>{{ 'common.loading' | t }}</div>
+  </div>
+} @else if (loadError()) {
+  <div class="alert alert-danger d-flex flex-wrap align-items-center gap-2" role="alert">
+    <span class="me-auto">{{ loadError() }}</span>
+    <button type="button" class="btn btn-sm btn-outline-danger" (click)="load()">{{ 'common.tryAgain' | t }}</button>
+  </div>
+} @else {
+  <!-- The article everyone sees now -->
+  <div class="card mb-3">
+    <div class="card-body">
+      <h3 class="h6 text-secondary">{{ 'admin.sehat.currentTitle' | t }}</h3>
+      @if (view()?.featured; as featured) {
+        <div class="d-flex flex-wrap align-items-center gap-2">
+          <span class="badge rounded-pill sehat-category">{{ 'sehat.category.' + featured.category | t }}</span>
+          <span class="fw-semibold me-auto">{{ featured.title }}</span>
+          @if (!editingFeatured()) {
+            <button type="button" class="btn btn-sm btn-outline-primary" (click)="editFeatured()">
+              <i class="bi bi-pencil"></i> {{ 'admin.sehat.editCurrent' | t }}
+            </button>
+          }
+        </div>
+        @if (featured.publishedAt) {
+          <div class="small text-secondary">{{ 'sehat.publishedOn' | t: { date: (featured.publishedAt | date: 'd MMM y') ?? '' } }}</div>
+        }
+      } @else {
+        <p class="text-secondary mb-0">{{ 'admin.sehat.noneYet' | t }}</p>
+      }
+    </div>
+  </div>
+
+  <!-- The form: new article, the saved draft, or the article everyone sees -->
+  <form class="card" [formGroup]="form" (ngSubmit)="editingFeatured() ? saveFeatured() : saveDraft()" novalidate>
+    <div class="card-body p-4">
+      <h3 class="h5 fw-bold mb-1">
+        @if (editingFeatured()) {
+          {{ 'admin.sehat.formEditCurrent' | t }}
+        } @else if (editingId() !== null) {
+          {{ 'admin.sehat.formDraft' | t }}
+        } @else {
+          {{ 'admin.sehat.formNew' | t }}
+        }
+      </h3>
+      <p class="small text-secondary">
+        {{ (editingFeatured() ? 'admin.sehat.formEditCurrentHelp' : 'admin.sehat.formDraftHelp') | t }}
+      </p>
+
+      @if (saveError()) {
+        <div class="alert alert-danger" role="alert">{{ saveError() }}</div>
+      }
+
+      <!-- Category: one of the four -->
+      <fieldset class="mb-3">
+        <legend class="form-label fs-6">{{ 'admin.sehat.category' | t }}</legend>
+        <div class="row g-2">
+          @for (c of categories; track c) {
+            <div class="col-sm-6">
+              <input type="radio" class="btn-check" formControlName="category" [value]="c" [id]="'cat-' + c" />
+              <label class="btn btn-outline-primary w-100 text-start" [for]="'cat-' + c">{{ 'sehat.category.' + c | t }}</label>
+            </div>
+          }
+        </div>
+        <app-field-error [control]="form.controls.category" message="admin.sehat.categoryRequired" [server]="serverErrors()['category']" />
+      </fieldset>
+
+      <div class="mb-3">
+        <label class="form-label" for="sehat-title">{{ 'admin.sehat.articleTitle' | t }}</label>
+        <input id="sehat-title" class="form-control" formControlName="title" maxlength="150"
+               [placeholder]="'admin.sehat.titlePlaceholder' | t" />
+        <app-field-error [control]="form.controls.title" message="admin.sehat.titleInvalid" [server]="serverErrors()['title']" />
+      </div>
+
+      <div class="mb-3">
+        <label class="form-label" for="sehat-content">{{ 'admin.sehat.content' | t }}</label>
+        <textarea id="sehat-content" class="form-control" rows="12" formControlName="content" maxlength="10000"
+                  [placeholder]="'admin.sehat.contentPlaceholder' | t"></textarea>
+        <div class="form-text">{{ 'admin.sehat.contentHelp' | t }}</div>
+        <app-field-error [control]="form.controls.content" message="admin.sehat.contentInvalid" [server]="serverErrors()['content']" />
+      </div>
+
+      @if (editingFeatured()) {
+        <div class="d-flex flex-wrap gap-2">
+          <button type="submit" class="btn btn-primary flex-fill" [disabled]="saving()">
+            {{ (saving() ? 'give.saving' : 'admin.sehat.saveCurrent') | t }}
+          </button>
+          <button type="button" class="btn btn-outline-secondary" [disabled]="saving()" (click)="backToDraft()">
+            {{ 'admin.sehat.writeNew' | t }}
+          </button>
+        </div>
+      } @else {
+        <div class="d-flex flex-wrap gap-2">
+          <button type="button" class="btn btn-accent flex-fill" [disabled]="saving()" (click)="publish()">
+            <i class="bi bi-send"></i> {{ (saving() ? 'give.saving' : 'admin.sehat.publish') | t }}
+          </button>
+          <button type="submit" class="btn btn-outline-primary" [disabled]="saving()">{{ 'admin.sehat.saveDraft' | t }}</button>
+        </div>
+      }
+    </div>
+  </form>
+}

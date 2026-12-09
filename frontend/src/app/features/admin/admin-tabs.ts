@@ -2,7 +2,7 @@ import { Component } from '@angular/core';
 import { RouterLink, RouterLinkActive } from '@angular/router';
 import { TranslatePipe } from '../../i18n/translation.service';
 
-/** The links at the top of every admin page: Overview, Organisations, Users, Problems. */
+/** The links at the top of every admin page: Overview, Organisations, Users, Problems, Sahyog Sehat. */
 @Component({
   selector: 'app-admin-tabs',
   imports: [RouterLink, RouterLinkActive, TranslatePipe],
@@ -27,6 +27,11 @@ import { TranslatePipe } from '../../i18n/translation.service';
       <li class="nav-item">
         <a class="nav-link border" routerLink="/admin/problems" routerLinkActive="active">
           <i class="bi bi-exclamation-triangle"></i> {{ 'admin.tabProblems' | t }}
+        </a>
+      </li>
+      <li class="nav-item">
+        <a class="nav-link border" routerLink="/admin/sehat" routerLinkActive="active">
+          <i class="bi bi-heart-pulse"></i> {{ 'sehat.name' | t }}
         </a>
       </li>
     </ul>

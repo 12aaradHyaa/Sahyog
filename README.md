@@ -16,6 +16,7 @@ People who want to help often don't know who needs what, and people in need don'
 - **Verified organisations**: NGOs and hospitals are checked by an admin and get a badge.
 - **Admin**: verify organisations, block users, reset passwords, hide listings, resolve "I did not receive it" disputes.
 - **Transparency**: full history of every request.
+- **Sahyog Sehat**: one featured article from the Sahyog team (Homemade Recipes, Health Facts & News, Inspiring Stories or Wellness Tips), shown on its own page and as a small card in the corner. Admins write, edit and publish it.
 
 ## Technology
 | Part | Technology |

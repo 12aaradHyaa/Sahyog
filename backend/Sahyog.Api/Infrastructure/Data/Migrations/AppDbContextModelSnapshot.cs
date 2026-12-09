@@ -533,6 +533,51 @@ namespace Sahyog.Api.Infrastructure.Data.Migrations
                         });
                 });
 
+            modelBuilder.Entity("Sahyog.Api.Domain.SehatArticle", b =>
+                {
+                    b.Property<int>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("int");
+
+                    SqlServerPropertyBuilderExtensions.UseIdentityColumn(b.Property<int>("Id"));
+
+                    b.Property<string>("Category")
+                        .IsRequired()
+                        .HasMaxLength(30)
+                        .HasColumnType("nvarchar(30)");
+
+                    b.Property<string>("Content")
+                        .IsRequired()
+                        .HasMaxLength(10000)
+                        .HasColumnType("nvarchar(max)");
+
+                    b.Property<DateTime>("CreatedAt")
+                        .HasColumnType("datetime2");
+
+                    b.Property<bool>("IsFeatured")
+                        .HasColumnType("bit");
+
+                    b.Property<DateTime?>("PublishedAt")
+                        .HasColumnType("datetime2");
+
+                    b.Property<string>("Title")
+                        .IsRequired()
+                        .HasMaxLength(150)
+                        .HasColumnType("nvarchar(150)");
+
+                    b.Property<DateTime>("UpdatedAt")
+                        .HasColumnType("datetime2");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("IsFeatured")
+                        .IsUnique()
+                        .HasDatabaseName("UX_SehatArticles_OneFeatured")
+                        .HasFilter("[IsFeatured] = 1");
+
+                    b.ToTable("SehatArticles");
+                });
+
             modelBuilder.Entity("Sahyog.Api.Domain.State", b =>
                 {
                     b.Property<int>("Id")

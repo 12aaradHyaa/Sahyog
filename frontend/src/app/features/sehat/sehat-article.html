@@ -1,0 +1,41 @@
+<div class="d-flex align-items-center gap-2 mb-1">
+  <i class="bi bi-heart-pulse fs-4 text-primary"></i>
+  <span class="fw-bold text-primary">{{ 'sehat.name' | t }}</span>
+</div>
+
+@if (loading()) {
+  <div class="text-center py-5 text-secondary" role="status">
+    <div class="spinner-border text-primary mb-2"></div>
+    <div>{{ 'common.loading' | t }}</div>
+  </div>
+} @else if (error()) {
+  <div class="alert alert-danger d-flex flex-wrap align-items-center gap-2" role="alert">
+    <span class="me-auto">{{ error() }}</span>
+    <button type="button" class="btn btn-sm btn-outline-danger" (click)="load()">{{ 'common.tryAgain' | t }}</button>
+  </div>
+} @else if (article(); as a) {
+  <article class="card">
+    <div class="card-body p-4 p-md-5">
+      <span class="badge rounded-pill sehat-category mb-2">{{ 'sehat.category.' + a.category | t }}</span>
+      <h1 class="page-title mb-1">{{ a.title }}</h1>
+      @if (a.publishedAt) {
+        <p class="text-secondary small">{{ 'sehat.publishedOn' | t: { date: (a.publishedAt | date: 'd MMMM y') ?? '' } }}</p>
+      }
+      <!-- {{ }} shows the text as plain text, so nothing in it can run as code -->
+      <div class="article-text mt-3">{{ a.content }}</div>
+
+      <p class="small text-secondary border-top pt-3 mt-4 mb-0">
+        <i class="bi bi-info-circle"></i> {{ 'sehat.disclaimer' | t }}
+      </p>
+    </div>
+  </article>
+} @else {
+  <div class="card">
+    <div class="card-body text-center py-5">
+      <i class="bi bi-heart-pulse display-6 text-secondary"></i>
+      <h1 class="h5 fw-bold mt-3">{{ 'sehat.empty' | t }}</h1>
+      <p class="text-secondary">{{ 'sehat.emptyText' | t }}</p>
+      <a routerLink="/find" class="btn btn-outline-primary">{{ 'nav.findHelp' | t }}</a>
+    </div>
+  </div>
+}

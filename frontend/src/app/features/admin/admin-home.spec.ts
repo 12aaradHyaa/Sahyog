@@ -5,7 +5,7 @@ import { provideRouter } from '@angular/router';
 import { AdminHome } from './admin-home';
 
 describe('AdminHome', () => {
-  it('shows the three admin sections with the numbers waiting', async () => {
+  it('shows the admin sections (with the numbers waiting) and Sahyog Sehat', async () => {
     TestBed.configureTestingModule({ providers: [provideRouter([]), provideHttpClient(), provideHttpClientTesting()] });
     const http = TestBed.inject(HttpTestingController);
     const fixture = TestBed.createComponent(AdminHome);
@@ -19,7 +19,7 @@ describe('AdminHome', () => {
 
     const element = fixture.nativeElement as HTMLElement;
     const cards = [...element.querySelectorAll('a.card')];
-    expect(cards.map((c) => c.getAttribute('href'))).toEqual(['/admin/organisations', '/admin/users', '/admin/problems']);
+    expect(cards.map((c) => c.getAttribute('href'))).toEqual(['/admin/organisations', '/admin/users', '/admin/problems', '/admin/sehat']);
     expect(cards[0].textContent).toContain('2 waiting');
     expect(cards[1].textContent).toContain('12 accounts');
     expect(cards[2].textContent).toContain('1 waiting');

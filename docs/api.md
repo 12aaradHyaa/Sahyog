@@ -58,6 +58,17 @@ Validation errors (400) also contain `errors: { "Phone": ["Please enter a valid 
 
 Every request response contains `viewerRole` (Requester/Provider/Admin) and **`allowedActions`**: the exact buttons to show (`approve`, `reject`, `handed-over`, `cancel`, `received`, `not-received`, `admin-cancel`, `admin-resolve`).
 
+### Sahyog Sehat
+| Method | Path | Who | Notes |
+|---|---|---|---|
+| GET | `/api/sehat/current` | anyone (no login) | The featured article `{ id, category, title, content, publishedAt, updatedAt, isFeatured }`. **204 No Content** when nothing is published. Drafts are never returned. |
+| GET | `/api/admin/sehat` | admin | `{ featured, draft }` (either may be null) for the editor |
+| POST | `/api/admin/sehat` | admin | Body: `category` (`HomemadeRecipes` / `HealthFactsAndNews` / `InspiringStories` / `WellnessTips`), `title` (5-150), `content` (20-10000, plain text). Saves a **draft**. 409 if a draft already exists. |
+| PUT | `/api/admin/sehat/{id}` | admin | Same body. Edits the draft or the featured article (shown at once). 409 for a replaced article. |
+| POST | `/api/admin/sehat/{id}/publish` | admin | Draft becomes the featured article; the previous one stops being shown. 409 if already published. |
+
+Members get 403 and visitors 401 on `/api/admin/sehat`.
+
 ### Admin (role Admin)
 | Method | Path | Notes |
 |---|---|---|

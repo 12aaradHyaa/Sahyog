@@ -13,6 +13,9 @@
       @if (auth.isLoggedIn()) {
         <a class="nav-link px-3" routerLink="/requests" routerLinkActive="active">{{ 'nav.myRequests' | t }}</a>
       }
+      <a class="nav-link px-3 bg-success-subtle text-success-emphasis" routerLink="/sehat" routerLinkActive="active">
+        <i class="bi bi-leaf me-1"></i>{{ 'sehat.name' | t }}
+      </a>
       @if (auth.isAdmin()) {
         <a class="nav-link px-3" routerLink="/admin" routerLinkActive="active">{{ 'nav.admin' | t }}</a>
       }
@@ -37,7 +40,7 @@
   </div>
 </header>
 
-<main class="container py-3 py-md-4 page">
+<main class="container py-3 py-md-4 page" [class.with-sehat-preview]="sehatPreview.visible()">
   <router-outlet />
 </main>
 
@@ -52,6 +55,9 @@
   <a routerLink="/requests" routerLinkActive="active">
     <i class="bi bi-inbox"></i><span>{{ 'nav.myRequests' | t }}</span>
   </a>
+  <a routerLink="/sehat" routerLinkActive="active">
+    <i class="bi bi-heart-pulse"></i><span>{{ 'nav.sehatShort' | t }}</span>
+  </a>
   @if (auth.isLoggedIn()) {
     <a routerLink="/profile" routerLinkActive="active">
       <i class="bi bi-person-circle"></i><span>{{ 'nav.profile' | t }}</span>
@@ -62,6 +68,9 @@
     </a>
   }
 </nav>
+
+<!-- Sahyog Sehat: small card in the bottom-right corner (hides itself when not needed) -->
+<app-sehat-preview #sehatPreview />
 
 <!-- Pop-up messages -->
 <div class="toast-area" aria-live="polite">

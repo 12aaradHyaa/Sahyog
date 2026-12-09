@@ -13,6 +13,7 @@ using Sahyog.Api.Features.Auth;
 using Sahyog.Api.Features.ReferenceData;
 using Sahyog.Api.Features.Requests;
 using Sahyog.Api.Features.Resources;
+using Sahyog.Api.Features.Sehat;
 using Sahyog.Api.Infrastructure.Auth;
 using Sahyog.Api.Infrastructure.BackgroundJobs;
 using Sahyog.Api.Infrastructure.Data;
@@ -119,6 +120,7 @@ builder.Services.AddScoped<AuthService>();
 builder.Services.AddScoped<ResourceService>();
 builder.Services.AddScoped<RequestService>();
 builder.Services.AddScoped<AdminService>();
+builder.Services.AddScoped<SehatService>();
 builder.Services.AddScoped<RequestHousekeeping>();
 if (config.GetValue("BackgroundJobs:Enabled", true))
     builder.Services.AddHostedService<RequestHousekeepingWorker>();

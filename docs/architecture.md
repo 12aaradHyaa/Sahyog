@@ -59,6 +59,7 @@ Sahyog_hackathon/
 | `Features/Resources` | Give Help / Find Help listings and the contact privacy rules. |
 | `Features/Requests` | Asking for items and every request action (approve, reject, handed over, received, ...). |
 | `Features/Admin` | Admin dashboard API: organisations, users, hidden listings, request review. `AdminDtos.cs` holds its request/response classes. |
+| `Features/Sehat` | Sahyog Sehat: `SehatController` (public `GET /api/sehat/current`), `SehatAdminController` (admin-only write/publish), `SehatService`, `SehatDtos`. The draft/published/replaced rules live in `Domain/SehatArticle.cs`. |
 | `Features/ReferenceData` | The fixed lists for dropdowns: states, districts and categories (`ReferenceDataController`, `ReferenceDataDtos`). `LocationValidator` checks a district belongs to its state; Auth and Resources use it. There is no service because these endpoints only read and cache lists. |
 | `Infrastructure/Data` | `AppDbContext` (tables, indexes), `DataSeeder` (reference data + first admin), migrations, seed JSON. |
 | `Infrastructure/Auth` | `JwtTokenService`: creates login tokens. |
@@ -145,11 +146,20 @@ EF Core is an ORM: we write C# classes and LINQ queries, and EF Core writes the 
 **Admin**
 `/api/admin/*` is protected by `[Authorize(Roles = "Admin")]`. `AdminService` verifies/rejects organisations, blocks users, resets passwords, hides listings; `RequestService.AdminResolveAsync` closes disputes.
 
+**Sahyog Sehat**
+One featured article at a time. Life of an article (`Domain/SehatArticle.cs`): *draft* (`PublishedAt` null, admins only) -> *published* (`IsFeatured` true, everyone sees it) -> *replaced* (when the next one is published; kept, hidden, cannot be edited).
+- Reading: `GET /api/sehat/current` -> `SehatService.GetFeaturedAsync` returns only the featured article (204 if none). Open to visitors too (`[AllowAnonymous]`).
+- Writing: `/api/admin/sehat` has `[Authorize(Roles = "Admin")]`. `POST` saves a draft (only one draft at a time), `PUT` edits the draft or the featured article, `POST {id}/publish` runs `SehatService.PublishAsync`: check it is a draft, then in one transaction un-feature the old article (save) and feature the new one (save). The unique index `UX_SehatArticles_OneFeatured` makes two featured articles impossible.
+- Validation: `SaveSehatArticleRequest` (category required and one of the four, title 5-150, content 20-10000).
+- Screens: the app shell calls `SehatService.loadFeatured()` once at start-up. `SehatPreview` shows a small card (bottom right, above the phone tab bar) when there is a featured article, except on `/sehat`, admin pages, login/register and listing forms, and until the person closes it; while it shows, the page gets extra bottom space so it never covers the last buttons. The nav bar has "Sahyog Sehat" (phones: "Sehat"). `/sehat` shows the article as plain text (Angular `{{ }}` never runs HTML; CSS `white-space: pre-line` keeps line breaks) with the disclaimer. `/admin/sehat` has one form for a new article, the saved draft ("Save draft" / "Publish", publish asks for confirmation) or the featured article ("Edit this article" -> "Save changes", also confirmed).
+- If the `SehatArticles` table does not exist yet (migration not applied), the API answers 500 for `/api/sehat/current`; the floating card then simply stays hidden and the page shows the error with Try again.
+
 **Admin screens** (`features/admin`)
 Who may open them: `adminGuard` sends visitors to login and members home, and the nav shows "Admin" only to admins. That is only convenience: every `/api/admin` call checks the Admin role on the server (403 otherwise), and the admin pages show the API's message if that happens.
 - *Overview* (`/admin`): `GET /api/admin/summary`; three cards (Organisations, Users, Problems) with the numbers waiting.
 - *Organisations*: `GET /api/admin/users?organisationStatus=Pending&pageSize=50`. Shows organisation name, contact person, phone, email, full address, joined date. Approve -> "Approve ...?" confirm -> `POST /verify-organisation`. Reject -> reason box (required; the button stays disabled while it is empty) -> confirm -> `POST /reject-organisation { note }`. After either, the list loads again; an API refusal is shown above the list.
 - *Users*: `GET /api/admin/users?search=&blocked=&page=&pageSize=20` (search by name, organisation or phone; All / Active only / Blocked only). Each account shows status badges (Active/Blocked, Admin, organisation status), phone, email, area and the block reason. Block -> reason box (required) -> confirm -> `POST /block { note }`; Unblock -> confirm -> `POST /unblock`. The admin's own account is marked "You" without a Block button (the API refuses it too). The API never sends passwords or tokens.
+- *Sahyog Sehat*: see above.
 - *Problems*: `GET /api/admin/requests?needsReview=true` (Disputed and Unconfirmed). Each card shows the item, quantity, both people with phone numbers and when it was marked as given. "Review" loads `GET /api/requests/{id}` (admins may read any request) and shows the history, including the receiver's reason. The decision form appears only if the API lists `admin-resolve` in `allowedActions`: choose "received" (-> Completed) or "not received" (-> Closed - not received), write a reason (required), confirm -> `POST /api/admin/requests/{id}/resolve { itemWasReceived, note }`, then the list reloads.
 
 ## Key files and functions to know
@@ -198,13 +208,14 @@ Three kinds of folders under `src/app`, the usual Angular layout:
 | `app/core/auth.service.ts` | Login, register, logout, profile. Keeps the token in `localStorage` and the user in the `user` signal. |
 | `app/core/auth.interceptor.ts` | Adds `Authorization: Bearer <token>` to `/api` calls; logs out on 401. |
 | `app/core/guards.ts` | `authGuard` (members), `adminGuard` (visitors -> login, members -> home), `guestGuard` (login/register pages). Only convenience: the API enforces permissions. |
+| `app/core/sehat.service.ts` | Sahyog Sehat API calls, and the `featured` signal the floating card reads (loaded when the app starts and after an admin saves). |
 | `app/core/admin.service.ts` | One method per admin endpoint used by the admin pages (summary, users, verify/reject organisation, block/unblock, requests needing review, resolve). |
 | `app/core/errors.ts` | `errorMessage(err)` and `fieldErrorMessages(err)` turn API problem details into friendly text. |
 | `app/core/resource.service.ts`, `request.service.ts` | One method per API endpoint for listings and requests. `RequestService.act(id, action, note)` runs any allowed action. Kept in `core/` because several features use them. |
 | `app/core/reference-data.service.ts` | States, districts, categories (from `Features/ReferenceData`), downloaded once and cached. |
 | `app/core/toast.service.ts` | Short success/error pop-ups. |
 | `app/i18n/en.ts`, `translation.service.ts` | All interface text and the `t` pipe (`{{ 'nav.findHelp' \| t }}`). Hindi = one more dictionary. |
-| `app/shared/` | `location-fields` (state + district dropdowns that reload districts), `address-fields` (location + area + PIN + address), `field-error` (red message under a field: server message first, then our own), `account-notice` (organisation waiting / rejected), `status-badge`, `resource-card`, `request-actions` (the buttons under a request, exactly the API's `allowedActions`; asks for a note or a confirmation where needed), `request-history` (a request's status changes with who, when and the note; used by My Requests details and admin Problems), `phone` and `timeAgo` pipes. |
+| `app/shared/` | `location-fields` (state + district dropdowns that reload districts), `address-fields` (location + area + PIN + address), `field-error` (red message under a field: server message first, then our own), `account-notice` (organisation waiting / rejected), `status-badge`, `resource-card`, `request-actions` (the buttons under a request, exactly the API's `allowedActions`; asks for a note or a confirmation where needed), `request-history` (a request's status changes with who, when and the note; used by My Requests details and admin Problems), `sehat-preview` (the floating Sahyog Sehat card), `phone` and `timeAgo` pipes. |
 
 **Features: implemented**
 
@@ -216,6 +227,7 @@ Three kinds of folders under `src/app`, the usual Angular layout:
 | `app/features/give-help/` | `my-listings` (status, waiting requests, edit / close / show again), `listing-form` (new + edit, sends `version`), `incoming-requests` (requests for my items, Open/Finished/All, one listing via `?resourceId=`), `give-tabs`. |
 | `app/features/my-requests/` | `my-requests` (`/requests`: things I asked for, In progress/Finished/All, "what happens next" text, the allowed buttons), `request-details` (`/requests/:id`: item, giver contact, my message, buttons, full history). |
 | `app/features/admin/` | `admin-home` (`/admin`: three cards with counts), `organisations` (`/admin/organisations`: approve / reject waiting organisations), `users` (`/admin/users`: search, block / unblock), `problems` (`/admin/problems`: review and close disputed or unconfirmed requests), `admin-tabs`. Loaded only when opened (`loadComponent`). |
+| `app/features/sehat/` | `sehat-article` (`/sehat`: the featured article with category, date, text and the medical disclaimer; empty state when nothing is published). The admin editor is `features/admin/sehat-editor` (`/admin/sehat`). |
 | `app/features/not-found/` | `not-found`: shown for any unknown address. |
 
 **Not built in the frontend** (the API exists): admin password reset, hiding a listing, admin cancel of a request, and the "all requests" list.

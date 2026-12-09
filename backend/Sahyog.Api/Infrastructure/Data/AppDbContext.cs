@@ -17,6 +17,7 @@ public class AppDbContext(DbContextOptions<AppDbContext> options) : IdentityDbCo
     public DbSet<Resource> Resources => Set<Resource>();
     public DbSet<ResourceRequest> Requests => Set<ResourceRequest>();
     public DbSet<RequestStatusChange> RequestStatusChanges => Set<RequestStatusChange>();
+    public DbSet<SehatArticle> SehatArticles => Set<SehatArticle>();
 
     protected override void ConfigureConventions(ModelConfigurationBuilder configurationBuilder)
     {
@@ -24,6 +25,7 @@ public class AppDbContext(DbContextOptions<AppDbContext> options) : IdentityDbCo
         configurationBuilder.Properties<AccountType>().HaveConversion<string>().HaveMaxLength(20);
         configurationBuilder.Properties<OrganisationStatus>().HaveConversion<string>().HaveMaxLength(20);
         configurationBuilder.Properties<RequestStatus>().HaveConversion<string>().HaveMaxLength(20);
+        configurationBuilder.Properties<SehatCategory>().HaveConversion<string>().HaveMaxLength(30);
 
         // We always save times in UTC, but SQL Server's datetime2 does not remember that, so EF Core
         // reads them back as "unspecified". Mark them as UTC again, so the JSON ends with "Z" and the
@@ -127,6 +129,20 @@ public class AppDbContext(DbContextOptions<AppDbContext> options) : IdentityDbCo
             e.Property(h => h.Note).HasMaxLength(500);
             e.HasOne(h => h.ChangedBy).WithMany().HasForeignKey(h => h.ChangedById).OnDelete(DeleteBehavior.Restrict);
             e.HasIndex(h => h.RequestId);
+        });
+
+        builder.Entity<SehatArticle>(e =>
+        {
+            e.Property(a => a.Title).HasMaxLength(SehatArticle.TitleMaxLength);
+            e.Property(a => a.Content).HasMaxLength(SehatArticle.ContentMaxLength);
+            e.Ignore(a => a.IsDraft);
+            e.Ignore(a => a.IsReplaced);
+
+            // Database-level guard: at most one featured article at any time.
+            e.HasIndex(a => a.IsFeatured)
+                .IsUnique()
+                .HasFilter("[IsFeatured] = 1")
+                .HasDatabaseName("UX_SehatArticles_OneFeatured");
         });
     }
 }

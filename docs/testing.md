@@ -6,11 +6,12 @@ dotnet test backend/Sahyog.slnx
 ```
 Needs SQL Server at `.\SQLEXPRESS`. The integration tests create and reset a separate database **`Sahyog_Tests`** (never `Sahyog`). To use another server set `SAHYOG_TEST_CONNECTION`.
 
-## Automated tests (backend): 63 passing (2026-12-08)
+## Automated tests (backend): 69 passing (2026-12-08)
 
 **Unit tests** (`Sahyog.Api.Tests/Unit`, no database)
 - `ResourceRequestTests`: every request status change, quantity reserve/restore, invalid transitions, 7-day Unconfirmed, late confirmation recorded in history, 14-day Expiry, closing a listing, admin resolve/cancel, `allowedActions` for each role.
 - `PhoneNumberTests`: accepted and rejected phone formats.
+- `SehatArticleTests`: a new article is a draft (text trimmed); publishing features it once (second publish refused); the featured article can be edited, a replaced one cannot.
 - `UtcDateTimeTests`: inspects the EF Core model (no database): every `DateTime` and `DateTime?` property (including `HandedOverAt`) has the UTC converter and keeps column type `datetime2`; reading keeps the same clock value and only marks it UTC; saving passes the value through unchanged; Identity's `LockoutEnd` (`DateTimeOffset`) has no converter.
 
 **Integration tests** (`Sahyog.Api.Tests/Integration`, real API + SQL Server)
@@ -23,6 +24,7 @@ Needs SQL Server at `.\SQLEXPRESS`. The integration tests create and reset a sep
 - Max 5 pending requests.
 - Closing a listing rejects pending requests and hides it; approved requests continue, their reserved quantity is not released, and they can still be completed.
 - Dispute -> admin review list -> admin resolves.
+- Sahyog Sehat (`SehatTests`): a draft is not visible to members or visitors; only one draft at a time (409); publishing shows it to everyone with category and UTC date; publishing twice refused; editing the featured article shows at once; publishing the next article replaces it (exactly one featured, no draft left); a replaced article cannot be edited (409); unknown id 404. Members get 403 and visitors 401 on every admin Sehat endpoint; reading needs no login. Server validation: missing category, a number that is not a category, an unknown category name, blank title, title over 150, content under 20 letters are all refused (400) with friendly messages, and nothing is saved.
 - Admin screens' API (`Admin_rejects_an_organisation_only_with_a_reason_and_the_organisation_sees_it`, `Admin_blocks_with_a_reason_cannot_block_themself_and_can_unblock`, `Admin_sees_a_disputes_history_and_must_give_a_reason_to_resolve_it`): waiting organisations list; reject needs a reason, the organisation sees it and leaves the waiting list; block needs a reason; an admin cannot block themself; blocked filter and reason; unblock makes the old token work again; user list contains no password or token; members get 403 on admin endpoints; an admin reads a dispute's history and `admin-resolve`; resolve without a reason is refused (400); a resolved case leaves the review list.
 - Housekeeping job (`HousekeepingTests`): a pending request older than 14 days becomes Expired (with a history entry), a handed-over one older than 7 days becomes Unconfirmed; ones a day short of the limit stay unchanged. The test moves only those requests' dates back in `Sahyog_Tests` and runs the job once.
 - My Requests (`My_requests_shows_only_my_own_requests_with_the_actions_I_may_take`): each member's `/api/requests/mine` holds only their own requests (a new member gets an empty list); another member gets 404 when opening, cancelling or confirming someone else's request; `allowedActions` is `cancel` while pending and `received`, `not-received` after handover, when cancelling is refused (409); `CreatedAt` and the nullable `HandedOverAt` come back marked as UTC; the giver cannot confirm receipt (403); a cancelled request has no actions and leaves the In progress list.
@@ -31,7 +33,7 @@ Needs SQL Server at `.\SQLEXPRESS`. The integration tests create and reset a sep
 - Blocked user cannot log in, old token stops working, listings disappear.
 - Registration validation, duplicate phone in another format, login with different phone format, wrong password.
 
-## Automated tests (frontend): 54 passing (2026-12-08)
+## Automated tests (frontend): 68 passing (2026-12-08)
 Run inside `frontend/`: `npm test -- --watch=false` (Vitest).
 - `app.spec.ts`: the app shell shows the brand and a login button for visitors.
 - `core/errors.spec.ts`: API problem details become friendly messages; field names map to form controls.
@@ -41,8 +43,11 @@ Run inside `frontend/`: `npm test -- --watch=false` (Vitest).
 - `shared/time-ago.pipe.spec.ts`: today / yesterday / days ago / date.
 - `shared/request-actions.spec.ts`: shows exactly the API's allowed actions (never admin ones); a button calls the matching endpoint and passes on the updated request.
 - `features/my-requests/my-requests.spec.ts` (12 tests, API faked with `HttpTestingController`): loading message; the member's requests with item, category, quantity, giver, date and status; empty list; statuses in everyday words with only the API's buttons (an Approved request with no `allowedActions` shows no buttons); cancel only after the confirm button (then the list reloads and the cancelled request leaves In progress); a request moves from In progress to Finished as soon as receipt is confirmed, without a page reload (the API's reloaded In progress list no longer contains it; Finished does); "I have received it" only after the browser's confirm (and nothing sent when the member says no); "I did not receive it" sends the note; a 409 shows the API's message and reloads the list with the new buttons; network error with Try again; "Finished" asks for `filter=Closed`.
+- `features/sehat/sehat-article.spec.ts` (3 tests): title, category, published date, text and the disclaimer; the text is shown as plain text (a `<script>` in it is shown, not run); 204 -> "No article yet"; network error with Try again.
+- `shared/sehat-preview.spec.ts` (4 tests): shows category and title and links to `/sehat`; hidden when nothing is published; hidden on `/sehat`, admin pages, login, register and listing forms; can be closed.
+- `features/admin/sehat-editor.spec.ts` (7 tests): shows the current article and an empty form with the four categories; an incomplete article is not sent and the missing fields are named; publishing a new article asks for confirmation, then saves the draft (POST) and publishes it; nothing sent without confirmation; the saved draft is loaded into the form and saved with PUT; editing the featured article asks for confirmation and saves with PUT; an API field error is shown under the field.
 - `core/guards.spec.ts` (3 tests): `adminGuard` sends visitors to login with `returnUrl`, members to home, lets admins in.
-- `features/admin/admin-home.spec.ts` (1 test): three cards linking to the sections with the waiting counts.
+- `features/admin/admin-home.spec.ts` (1 test): cards linking to Organisations, Users, Problems (with the waiting counts) and Sahyog Sehat.
 - `features/admin/organisations.spec.ts` (7 tests): asks for Pending organisations and shows name, contact person, phone, email, address; empty state; 403 error with Try again; approve only after confirming, then reload; nothing sent when not confirmed; reject button disabled until a reason is typed, sends the reason; API refusal message shown.
 - `features/admin/users.spec.ts` (5 tests): Active/Blocked/Admin badges and only the matching button (Block or Unblock; none on the admin's own account); search text and "Blocked only" sent to the API; block needs a reason and confirmation, then reload; unblock only after confirming; API refusal shown.
 - `features/admin/problems.spec.ts` (7 tests): asks for `needsReview=true` and shows item, status and both people with phones; empty state; review shows the history with the receiver's reason and the two outcomes; no decision form when the API does not allow `admin-resolve`; resolve needs an outcome and a reason, confirms ("NOT received"), sends `{ itemWasReceived, note }`, reloads; nothing sent when not confirmed; 409 "already closed" message shown.
@@ -98,3 +103,11 @@ Run inside `frontend/`: `npm test -- --watch=false` (Vitest).
 - Checklist step 2 (admin verifies) and step 7's "admin resolves" have not been checked in a browser yet: the admin screens exist now but need the admin login (the API part is covered by integration tests).
 - Admin password reset, hiding a listing and admin cancel have API endpoints and tests but no screen yet.
 - The admin Organisations and Problems pages show the first 50 items (with a "Showing the first 50 of N" note); Users has "Show more".
+
+## Manual browser check: Sahyog Sehat (2026-12-08)
+Production build, headless Edge at 390 px (phone) and 1280 px (desktop), local `Sahyog` database.
+- Empty state: before anything was published, `/api/sehat/current` gave 204, no floating card, `/sehat` showed "No article yet".
+- Admin: empty form names the three missing fields; "Save draft" saved (toast, form became "Your draft"); the draft was not visible publicly (204) and no card appeared; "Publish" asked for confirmation and the article went live.
+- Visitor and member (Test Asha Devi): card on home, Find Help, My Requests and Give Help with category and title; tapping it opens `/sehat` with category, date, text with line breaks and the disclaimer. Card hidden on `/sehat`, `/login`, `/register`, `/give/new`, `/give/{id}/edit` and admin pages. On phones it sits 7 px above the tab bar; pages get extra bottom space so the last content stays above it. Closing it keeps it closed on other pages; the nav link still opens the article.
+- Editing the live article ("Save changes", confirmed) changed the text at once and kept the published date. Publishing a new article replaced it everywhere; editing the replaced article gave 409; no draft left.
+- No console errors; the only failed HTTP call was the intentional 409.
