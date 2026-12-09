@@ -1,40 +1,40 @@
 <!-- Top bar -->
-<header class="navbar navbar-expand-md bg-white border-bottom sticky-top">
+<header class="navbar navbar-expand-lg bg-white border-bottom sticky-top">
   <div class="container">
     <a class="navbar-brand d-flex align-items-center gap-2" routerLink="/">
       <span class="brand-mark"><i class="bi bi-people-fill"></i></span>
       <span class="fw-bold">{{ 'app.name' | t }}</span>
     </a>
 
-    <!-- Desktop links (on phones the bottom bar is used instead) -->
-    <nav class="d-none d-md-flex gap-1 me-auto ms-3">
-      <a class="nav-link px-3" routerLink="/find" routerLinkActive="active">{{ 'nav.findHelp' | t }}</a>
-      <a class="nav-link px-3" routerLink="/give" routerLinkActive="active">{{ 'nav.giveHelp' | t }}</a>
+    <!-- Computer links (on phones and tablets the bottom bar is used instead, because these do not fit below 992px) -->
+    <nav class="d-none d-lg-flex gap-1 me-auto ms-3">
+      <a class="nav-link px-2 px-xl-3 text-nowrap" routerLink="/find" routerLinkActive="active">{{ 'nav.findHelp' | t }}</a>
+      <a class="nav-link px-2 px-xl-3 text-nowrap" routerLink="/give" routerLinkActive="active">{{ 'nav.giveHelp' | t }}</a>
       @if (auth.isLoggedIn()) {
-        <a class="nav-link px-3" routerLink="/requests" routerLinkActive="active">{{ 'nav.myRequests' | t }}</a>
+        <a class="nav-link px-2 px-xl-3 text-nowrap" routerLink="/requests" routerLinkActive="active">{{ 'nav.myRequests' | t }}</a>
       }
-      <a class="nav-link px-3" routerLink="/sehat" routerLinkActive="active">
+      <a class="nav-link px-2 px-xl-3 text-nowrap" routerLink="/sehat" routerLinkActive="active">
         <i class="bi bi-leaf me-1"></i>{{ 'sehat.name' | t }}
       </a>
       @if (auth.isAdmin()) {
-        <a class="nav-link px-3" routerLink="/admin" routerLinkActive="active">{{ 'nav.admin' | t }}</a>
+        <a class="nav-link px-2 px-xl-3 text-nowrap" routerLink="/admin" routerLinkActive="active">{{ 'nav.admin' | t }}</a>
       }
     </nav>
 
     <div class="d-flex align-items-center gap-2 ms-auto">
       @if (auth.user(); as user) {
-        <a class="btn btn-light d-none d-md-inline-flex align-items-center gap-2" routerLink="/profile">
-          <i class="bi bi-person-circle"></i>{{ user.displayName }}
+        <a class="btn btn-light d-none d-lg-inline-flex align-items-center gap-2" routerLink="/profile">
+          <i class="bi bi-person-circle"></i><span class="nav-user-name">{{ user.displayName }}</span>
         </a>
         @if (auth.isAdmin()) {
-          <a class="btn btn-outline-primary btn-sm d-md-none" routerLink="/admin">{{ 'nav.admin' | t }}</a>
+          <a class="btn btn-outline-primary btn-sm d-lg-none" routerLink="/admin">{{ 'nav.admin' | t }}</a>
         }
-        <button type="button" class="btn btn-outline-secondary btn-sm" (click)="auth.logout()">
+        <button type="button" class="btn btn-outline-secondary btn-sm text-nowrap" (click)="auth.logout()">
           {{ 'nav.logout' | t }}
         </button>
       } @else {
-        <a class="btn btn-outline-primary" routerLink="/login">{{ 'nav.login' | t }}</a>
-        <a class="btn btn-primary d-none d-sm-inline-block" routerLink="/register">{{ 'nav.register' | t }}</a>
+        <a class="btn btn-outline-primary text-nowrap" routerLink="/login">{{ 'nav.login' | t }}</a>
+        <a class="btn btn-primary d-none d-sm-inline-block text-nowrap" routerLink="/register">{{ 'nav.register' | t }}</a>
       }
     </div>
   </div>
@@ -47,7 +47,7 @@
 </main>
 
 <!-- Bottom tab bar, phones only -->
-<nav class="bottom-nav d-md-none">
+<nav class="bottom-nav d-lg-none">
   <a routerLink="/find" routerLinkActive="active">
     <i class="bi bi-search"></i><span>{{ 'nav.findHelp' | t }}</span>
   </a>
@@ -55,7 +55,7 @@
     <i class="bi bi-gift"></i><span>{{ 'nav.giveHelp' | t }}</span>
   </a>
   <a routerLink="/requests" routerLinkActive="active">
-    <i class="bi bi-inbox"></i><span>{{ 'nav.myRequests' | t }}</span>
+    <i class="bi bi-inbox"></i><span>{{ 'nav.requestsShort' | t }}</span>
   </a>
   <a routerLink="/sehat" routerLinkActive="active">
     <i class="bi bi-heart-pulse"></i><span>{{ 'nav.sehatShort' | t }}</span>

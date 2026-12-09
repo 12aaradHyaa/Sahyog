@@ -8,7 +8,7 @@ import { SehatPreview } from './shared/sehat-preview';
 
 /**
  * The app shell: top bar, the current page (router-outlet), pop-up messages,
- * and on phones a bottom tab bar like in messaging apps.
+ * and on phones and tablets a bottom tab bar like in messaging apps.
  */
 @Component({
   selector: 'app-root',

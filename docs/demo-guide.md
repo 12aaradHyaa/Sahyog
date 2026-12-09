@@ -11,6 +11,7 @@ Before you start:
   cd frontend
   npm start
   ```
+  If a window is narrower than 992 px, the menu is the tab bar at the bottom (Find Help, Give Help, Requests, Sehat, Profile) instead of the top bar.
   Then open http://localhost:4200 in a normal window and a private window, so two people can be logged in at the same time (for example the receiver in one and the giver in the other).
 - The 7 Lucknow demo listings (#8-#14) were added on 2026-12-09. See "Demo data" at the end.
 - Use a **different listing for each scenario**, so the scenarios do not affect each other.
@@ -22,10 +23,10 @@ Before you start:
 | Receiver (asks for items) | Test Asha Devi, ...2142 | Individual member | Has no listings. Already has request #1 (Approved, Pune rice) under "In progress" and #8, #9 Completed. |
 | Giver 1 | Test Meera Joshi, ...2650 | Individual member | Owns the Pune/Mumbai listings 1-6, "BABY DIAPER" in Lucknow (#7), and 3 demo listings. |
 | Giver 2 | Test Ravi Kumar, ...6140 (organisation **Test Seva Trust**) | Organisation, **already Verified** | Shows the Verified badge. Owns 4 demo listings. |
-| Admin | Sahyog Admin, ...0001 | Admin (also a member) | Its profile location is the seeded placeholder (Andaman and Nicobar Islands, Area "Admin"). Already has one Pending request (#10) for Meera's "BABY DIAPER". So Meera's "Requests" list also shows #10 and Farah Khan's #6 (2 packs asked, 1 left: approving it is refused with "only 1 left", a rule you can show). |
-| Organisation waiting for verification | none exists | - | Register one live in Scenario D. |
+| Admin | Sahyog Admin, ...0001 | Admin (also a member) | Profile location: Uttar Pradesh, Lucknow, PIN 226028 (set by the user through the Profile page on 2026-12-09; area name still "Admin"). Already has one Pending request (#10) for Meera's "BABY DIAPER". So Meera's "Requests" list also shows #10 and Farah Khan's #6 (2 packs asked, 1 left: approving it is refused with "only 1 left", a rule you can show). |
+| Organisations waiting for verification | Test Sakhi Mahila Mandal (contact Test Sunita Rao, ...5952), Test Annapurna Food Bank (Test Kiran Patil, ...9962), Test Gyan Deep Education Trust (Test Ravi Shinde, ...8150) | Organisation, **Pending** | Ready-made for Admin -> Organisations; see "Ready-made admin data" below. |
 
-Other "Test ..." accounts (Kiran Patil twice, Ravi Shinde, Sunita Rao, Farah Khan, John Dsouza) belong to earlier tests in Pune. Leave them alone.
+Other "Test ..." accounts (Kiran Patil ...5863, Farah Khan, John Dsouza) belong to earlier tests in Pune and are the requesters in the ready-made problem cases. Leave them alone.
 
 ## Recommended order (about 10 minutes)
 
@@ -96,7 +97,7 @@ Point out:
 
 ## Scenario D: organisation verification (optional)
 
-No organisation is waiting today, so register one live; the registration is part of the demo.
+Three organisations are already waiting (see "Ready-made admin data"), so you can go straight to step 3 and approve or reject one of them. Registering one live (steps 1-2) is optional and shows what a waiting organisation sees.
 
 1. In a private window: "Join Sahyog" -> Organisation. Use a new phone number, an organisation name, and a Lucknow address (e.g. Lucknow, Gomti Nagar, 226010).
 2. After registering, the screen says "Your organisation is being checked by our team...". Give Help refuses to create a listing (the API answers 403), and asking for an item is refused too. On an item page it sees no phone number: "The phone number is shown once your account can give and ask for items."
@@ -104,6 +105,35 @@ No organisation is waiting today, so register one live; the registration is part
 4. In the organisation's window, **reload the page**. The profile is only refreshed when the app starts (known limitation). After that it shows "Verified organisation" and can list items. Its listings show the Verified badge.
 
 This adds one real organisation account to the local database. Only do it if you are happy to keep it.
+
+## Ready-made admin data (no need to log in as other users)
+
+Added on 2026-12-09 with the user's approval, so the admin pages already have work in them. A dry run on a restored copy came first, then a copy-only backup taken immediately before (`Sahyog_before_admin_demo_apply_20261209.bak`, verified, in the same backup folder). One transaction, re-running changes nothing; checksums showed only the rows below changed.
+
+**Admin -> Organisations: 3 waiting** (existing Pune test accounts, changed from individual to organisation; phone, password, roles, area and PIN unchanged):
+
+| Organisation | Contact person | Address |
+|---|---|---|
+| Test Sakhi Mahila Mandal | Test Sunita Rao, ...5952 | Shop 3, Sai Complex, Wakad Road, Wakad, Pune 411057 |
+| Test Annapurna Food Bank | Test Kiran Patil, ...9962 | 14 Datta Mandir Road, Wakad, Pune 411057 |
+| Test Gyan Deep Education Trust | Test Ravi Shinde, ...8150 | Second floor, Kalewadi Phata, Wakad, Pune 411057 |
+
+While pending they can log in but cannot list or ask for items and see no givers' phone numbers. Approve one ("Approve") and reject one with a reason to show both outcomes. Their earlier requests (#3 and #4, Approved; #5, Declined) now show the organisation name.
+
+**Admin -> Problems: 4 waiting** (requests #11-#14). Each went the normal way: asked, approved by the giver, marked as given, then the requester reported a problem. The history shows every step and the requester's note.
+
+| Request | Item (giver) | Requester | Qty | Problem reported | Suggested decision in the demo |
+|---|---|---|---|---|---|
+| #11 | Winter jackets, #10 (Meera) | Test John Dsouza | 2 | Nobody was at the Indira Nagar pickup point | Not received |
+| #12 | Sanitary pads, #13 (Seva Trust) | Test Kiran Patil, ...5863 | 3 | Received one pack, not three | Your choice (shows a partial case needs a judgement) |
+| #13 | Class 8 NCERT sets, #9 (Seva Trust) | Test Farah Khan | 1 | Got a Class 7 set | Received (the item was handed over, just the wrong one) |
+| #14 | Rice, #1 Pune (Meera) | Test John Dsouza | 1 | Says it was never received | Not received |
+
+- Approval reserved the quantity and handover counted it as given, so available went jackets 5 -> 3, pads 15 -> 12, NCERT 4 -> 3, Pune rice 4 -> 3. Resolving a case either way does not change these numbers (business rule).
+- These requests also appear in Meera's and Test Seva Trust's "Requests" lists, as "Problem reported".
+- The admin overview starts at 3 organisations and 4 problems waiting.
+- There are no "Unconfirmed" cases (handovers not confirmed for 7 days): nothing in the database is old enough, and none were faked.
+- Decisions made in the demo stay in the database. To get the cases back for another run, the database would have to be restored from the backup above (ask first: it replaces later changes).
 
 ## What to say honestly about limitations
 
@@ -124,13 +154,13 @@ Added on 2026-12-09 with the user's approval: insert only, after a copy-only bac
 | # | Owner | Title | Category | Quantity | Area, PIN |
 |---|---|---|---|---|---|
 | 11 | Meera | Rice, 5 kg bags (unopened) | Food | 6 bags | Aliganj, 226024 |
-| 10 | Meera | Winter jackets for children (age 6-10) | Clothes | 5 pieces | Indira Nagar, 226016 |
+| 10 | Meera | Winter jackets for children (age 6-10) | Clothes | 5 pieces (now 3, see problem #11) | Indira Nagar, 226016 |
 | 14 | Meera | ORS sachets, sealed box | Medicines | 20 sachets | Gomti Nagar, 226010 |
 | 12 | Test Seva Trust | Atta (wheat flour), 10 kg bags | Food | 8 bags | Hazratganj, 226001 |
 | 8 | Test Seva Trust | Woollen blankets | Blankets and Bedding | 10 pieces | Charbagh, 226004 |
-| 9 | Test Seva Trust | Class 8 NCERT textbook sets | Books and Study Material | 4 sets | Mahanagar, 226006 |
-| 13 | Test Seva Trust | Sanitary pads, sealed packs | Hygiene and Sanitary Items | 15 packs | Chowk, 226003 |
+| 9 | Test Seva Trust | Class 8 NCERT textbook sets | Books and Study Material | 4 sets (now 3, see problem #13) | Mahanagar, 226006 |
+| 13 | Test Seva Trust | Sanitary pads, sealed packs | Hygiene and Sanitary Items | 15 packs (now 12, see problem #12) | Chowk, 226003 |
 
 - The existing "BABY DIAPER" listing (#7, Chinhat 226028) was already correctly in Lucknow and was not changed.
 - The existing Pune and Mumbai listings stay as they are, so they show that Sahyog works in more than one place.
-- After a full rehearsal, the rice, blankets, atta and ORS have been used. Do the rehearsal on other listings (jackets, textbooks, pads), or note the new numbers before the real demo.
+- After a full rehearsal, the rice, blankets, atta and ORS have been used. Do the rehearsal on other listings (jackets 3 left, textbooks 3, pads 12), or note the new numbers before the real demo.

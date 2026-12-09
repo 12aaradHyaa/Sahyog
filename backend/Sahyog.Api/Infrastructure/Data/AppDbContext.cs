@@ -92,8 +92,12 @@ public class AppDbContext(DbContextOptions<AppDbContext> options) : IdentityDbCo
             e.Property(r => r.Latitude).HasPrecision(9, 6);
             e.Property(r => r.Longitude).HasPrecision(9, 6);
             e.Property(r => r.RowVersion).IsRowVersion();
+            // Last line of defence: even if a bug slipped past Resource.Reserve, SQL Server refuses a negative quantity.
             e.ToTable(t => t.HasCheckConstraint("CK_Resources_QuantityAvailable", "[QuantityAvailable] >= 0"));
 
+            // Foreign keys: a listing belongs to one owner, category, state and district.
+            // Restrict = SQL Server refuses to delete a user or category that listings still point to,
+            // so nothing disappears by accident (Sahyog closes listings and blocks users instead).
             e.HasOne(r => r.Owner).WithMany().HasForeignKey(r => r.OwnerId).OnDelete(DeleteBehavior.Restrict);
             e.HasOne(r => r.Category).WithMany().HasForeignKey(r => r.CategoryId).OnDelete(DeleteBehavior.Restrict);
             e.HasOne(r => r.State).WithMany().HasForeignKey(r => r.StateId).OnDelete(DeleteBehavior.Restrict);
@@ -110,6 +114,7 @@ public class AppDbContext(DbContextOptions<AppDbContext> options) : IdentityDbCo
             e.Property(r => r.Message).HasMaxLength(500);
             e.HasOne(r => r.Resource).WithMany().HasForeignKey(r => r.ResourceId).OnDelete(DeleteBehavior.Restrict);
             e.HasOne(r => r.Requester).WithMany().HasForeignKey(r => r.RequesterId).OnDelete(DeleteBehavior.Restrict);
+            // History rows belong to their request only, so they are the one thing deleted along with it.
             e.HasMany(r => r.History).WithOne().HasForeignKey(h => h.RequestId).OnDelete(DeleteBehavior.Cascade);
 
             // Database-level guard: one *open* request per member per listing.
@@ -119,8 +124,8 @@ public class AppDbContext(DbContextOptions<AppDbContext> options) : IdentityDbCo
                 .HasFilter("[Status] IN ('Pending', 'Approved', 'HandedOver')")
                 .HasDatabaseName("UX_Requests_OneOpenPerMemberPerListing");
 
-            e.HasIndex(r => new { r.RequesterId, r.Status });
-            e.HasIndex(r => new { r.Status, r.UpdatedAt });
+            e.HasIndex(r => new { r.RequesterId, r.Status });   // My Requests
+            e.HasIndex(r => new { r.Status, r.UpdatedAt });     // hourly housekeeping and the admin review list
         });
 
         builder.Entity<RequestStatusChange>(e =>

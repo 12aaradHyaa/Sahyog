@@ -74,7 +74,7 @@
             @if (user.accountType === 'Organisation') {
               {{ 'admin.contactPerson' | t }}: {{ user.fullName }} ·
             }
-            <a [href]="'tel:' + user.phone">{{ user.phone | phone }}</a>
+            <a class="phone-link" [href]="'tel:' + user.phone">{{ user.phone | phone }}</a>
             @if (user.email) {
               · {{ user.email }}
             }

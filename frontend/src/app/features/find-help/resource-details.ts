@@ -15,6 +15,12 @@ import { PhonePipe } from '../../shared/phone.pipe';
 /**
  * One listing: full details, the giver's contact (only what the API sends) and the
  * "Ask for this item" form.
+ *
+ * The page never decides privacy itself. For a visitor (or an organisation still being checked)
+ * the API leaves out the phone number and address and sets contactHidden, so there is nothing
+ * to hide here. The template picks one box from the API's answer: "This is your listing",
+ * "You have asked", "Log in / Join Sahyog" (with returnUrl back to this page), the organisation
+ * notice, or the request form.
  */
 @Component({
   selector: 'app-resource-details',

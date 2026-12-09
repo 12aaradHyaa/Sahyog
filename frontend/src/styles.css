@@ -114,18 +114,35 @@ textarea.form-control {
   color: var(--sahyog-green-dark);
 }
 
-/* Leave room for the bottom tab bar on phones */
+/* A very long account name in the top bar ends with "..." instead of pushing the menu onto two lines */
+.nav-user-name {
+  display: inline-block;
+  max-width: 10rem;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+/* Phone numbers in lists: never split over two lines, and easier to tap */
+.phone-link {
+  display: inline-block;
+  white-space: nowrap;
+  padding: 0.5rem 0;
+  margin: -0.25rem 0;
+}
+
+/* Leave room for the bottom tab bar on phones and tablets (below 992px, Bootstrap "lg") */
 .page {
   padding-bottom: 96px !important;
 }
 
-@media (min-width: 768px) {
+@media (min-width: 992px) {
   .page {
     padding-bottom: 3rem !important;
   }
 }
 
-/* Bottom tab bar (phones) */
+/* Bottom tab bar (phones and tablets) */
 .bottom-nav {
   position: fixed;
   bottom: 0;
@@ -144,10 +161,16 @@ textarea.form-control {
   flex-direction: column;
   align-items: center;
   gap: 2px;
-  padding: 8px 4px;
+  padding: 8px 2px;
   font-size: 0.75rem;
   color: #64748b;
   text-decoration: none;
+}
+
+/* One line per label, so the bar keeps the same height on small phones
+   (the floating Sehat card and pop-up messages are placed just above it) */
+.bottom-nav a span {
+  white-space: nowrap;
 }
 
 .bottom-nav a i {
@@ -159,7 +182,7 @@ textarea.form-control {
   font-weight: 600;
 }
 
-/* Pop-up messages: above the bottom bar on phones, top right on computers */
+/* Pop-up messages: above the bottom bar on phones and tablets, top right on computers */
 .toast-area {
   position: fixed;
   z-index: 1090;
@@ -175,7 +198,7 @@ textarea.form-control {
   width: 100%;
 }
 
-@media (min-width: 768px) {
+@media (min-width: 992px) {
   .toast-area {
     left: auto;
     right: 20px;
@@ -271,7 +294,7 @@ textarea.form-control {
   border: 1px solid var(--sahyog-saffron);
 }
 
-/* Floating preview: bottom right, above the phone tab bar (about 64px tall) and below pop-up messages */
+/* Floating preview: bottom right, above the tab bar on phones and tablets (about 68px tall) and below pop-up messages */
 .sehat-preview {
   position: fixed;
   z-index: 1020;
@@ -288,6 +311,12 @@ textarea.form-control {
   border-radius: var(--bs-border-radius-lg);
 }
 
+/* Bigger tap area for the close button without moving the cross */
+.sehat-preview .btn-close {
+  padding: 0.6rem;
+  margin: -0.4rem -0.4rem 0 0;
+}
+
 .sehat-preview .min-w-0 {
   min-width: 0;
 }
@@ -300,7 +329,7 @@ textarea.form-control {
   overflow: hidden;
 }
 
-@media (min-width: 768px) {
+@media (min-width: 992px) {
   .sehat-preview {
     right: 24px;
     bottom: 24px;
@@ -312,7 +341,7 @@ textarea.form-control {
   padding-bottom: 180px !important;
 }
 
-@media (min-width: 768px) {
+@media (min-width: 992px) {
   .page.with-sehat-preview {
     padding-bottom: 8rem !important;
   }

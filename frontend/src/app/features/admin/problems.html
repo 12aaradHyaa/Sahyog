@@ -49,14 +49,14 @@
               <div class="text-secondary">{{ 'admin.problems.receiver' | t }}</div>
               <div class="fw-semibold">{{ r.requester.displayName }}</div>
               @if (r.requester.phone; as phone) {
-                <a [href]="'tel:' + phone">{{ phone | phone }}</a>
+                <a class="phone-link" [href]="'tel:' + phone">{{ phone | phone }}</a>
               }
             </div>
             <div class="col-sm-6">
               <div class="text-secondary">{{ 'admin.problems.giver' | t }}</div>
               <div class="fw-semibold">{{ r.provider.displayName }}</div>
               @if (r.provider.phone; as phone) {
-                <a [href]="'tel:' + phone">{{ phone | phone }}</a>
+                <a class="phone-link" [href]="'tel:' + phone">{{ phone | phone }}</a>
               }
             </div>
           </div>

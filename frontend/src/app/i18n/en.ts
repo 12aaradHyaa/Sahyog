@@ -12,6 +12,7 @@ export const EN: Record<string, string> = {
   'nav.giveHelp': 'Give Help',
   'nav.myRequests': 'My Requests',
   'nav.sehatShort': 'Sehat',
+  'nav.requestsShort': 'Requests',
   'nav.profile': 'Profile',
   'nav.admin': 'Admin',
   'nav.login': 'Log in',

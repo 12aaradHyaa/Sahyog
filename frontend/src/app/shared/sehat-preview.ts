@@ -7,9 +7,9 @@ import { TranslatePipe } from '../i18n/translation.service';
 
 /**
  * Pages where the floating preview would get in the way: the article itself, admin pages,
- * and pages with important forms (login, register, listing forms).
+ * and pages with important forms (login, register, profile, listing forms).
  */
-const HIDDEN_ON = ['/sehat', '/admin', '/login', '/register', '/give/new'];
+const HIDDEN_ON = ['/sehat', '/admin', '/login', '/register', '/profile', '/give/new'];
 
 /**
  * The small Sahyog Sehat card in the bottom-right corner. It shows the featured article's

@@ -35,7 +35,10 @@ public class ResourceRequest
 
     public List<RequestStatusChange> History { get; set; } = [];
 
-    /// <summary>Creates a new Pending request after checking the listing-level rules.</summary>
+    /// <summary>
+    /// Creates a new Pending request after checking the listing-level rules.
+    /// No quantity is taken yet: many people may ask, and only the giver's approval reserves items.
+    /// </summary>
     public static ResourceRequest Create(Resource resource, string requesterId, int quantity, string? message, DateTime now)
     {
         if (!resource.IsActive)
@@ -74,6 +77,7 @@ public class ResourceRequest
 
     // ---- Provider actions ----
 
+    /// <summary>Giver says yes: the quantity is reserved now, so it disappears from Find Help.</summary>
     public void Approve(string providerId, DateTime now)
     {
         EnsureStatus("approve", RequestStatus.Pending);
@@ -91,6 +95,10 @@ public class ResourceRequest
         ChangeStatus(RequestStatus.Rejected, providerId, reason, now);
     }
 
+    /// <summary>
+    /// "I have given it". The items now count as given (quantity is never returned after this),
+    /// and the receiver has 7 days to confirm (see TryMarkUnconfirmed).
+    /// </summary>
     public void MarkHandedOver(string providerId, DateTime now)
     {
         EnsureStatus("mark as given", RequestStatus.Approved);
@@ -109,6 +117,7 @@ public class ResourceRequest
 
     // ---- Requester actions ----
 
+    /// <summary>Requester changes their mind. Reserved items go back to the listing only if it was approved.</summary>
     public void CancelByRequester(string requesterId, string? reason, DateTime now)
     {
         EnsureStatus("cancel", RequestStatus.Pending, RequestStatus.Approved);
@@ -132,7 +141,10 @@ public class ResourceRequest
 
     // ---- Admin actions ----
 
-    /// <summary>Admin decides a Disputed or Unconfirmed request.</summary>
+    /// <summary>
+    /// Admin decides a Disputed or Unconfirmed request. Either way the quantity stays given:
+    /// the giver already handed it over, so it cannot be offered to someone else.
+    /// </summary>
     public void Resolve(string adminId, bool itemWasReceived, string? note, DateTime now)
     {
         RequireNote(note, "Please write a short reason for this decision.");

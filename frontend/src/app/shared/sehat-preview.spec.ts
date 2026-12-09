@@ -42,7 +42,7 @@ describe('SehatPreview', () => {
   });
 
   it('is not shown on the article itself, admin pages or forms', async () => {
-    for (const url of ['/sehat', '/admin/users', '/login', '/register', '/give/new', '/give/4/edit']) {
+    for (const url of ['/sehat', '/admin/users', '/login', '/register', '/profile', '/give/new', '/give/4/edit']) {
       TestBed.resetTestingModule();
       const { element } = await show(url, ARTICLE);
       expect(element.querySelector('.sehat-preview'), url).toBeNull();

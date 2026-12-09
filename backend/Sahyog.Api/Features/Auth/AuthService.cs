@@ -20,6 +20,8 @@ public class AuthService(
 {
     public async Task<AuthResponse> RegisterAsync(RegisterRequest req, CancellationToken ct)
     {
+        // The phone number (normalised, e.g. "+919876543210") is the login name, so "98765 43210"
+        // and "+91-9876543210" are the same account.
         PhoneNumber.TryNormalize(req.Phone, out var phone); // already validated by the model
         if (await userManager.FindByNameAsync(phone!) is not null)
             throw new BusinessRuleException("An account with this mobile number already exists. Please log in.", isConflict: true);
@@ -28,6 +30,8 @@ public class AuthService(
         var email = NormalizeEmail(req.Email);
         await EnsureEmailFreeAsync(email, null, ct);
 
+        // Organisations start as Pending: they can log in, but cannot give or ask for items
+        // until an admin verifies them (AppUser.CanParticipate).
         var isOrg = req.AccountType == AccountType.Organisation;
         var user = new AppUser
         {
@@ -42,10 +46,14 @@ public class AuthService(
         };
         ApplyLocation(user, req);
 
+        // Identity stores only a salted hash of the password, never the password itself,
+        // and checks the password rules set in Program.cs (at least 8 characters).
         var result = await userManager.CreateAsync(user, req.Password);
         if (!result.Succeeded) throw new BusinessRuleException(DescribeIdentityErrors(result));
+        // Everyone who registers is a Member; the Admin role is only given by the seeder.
         await userManager.AddToRoleAsync(user, Roles.Member);
 
+        // Registering also logs the person in: the answer contains a token, like a login.
         return await CreateAuthResponseAsync(user, ct);
     }
 
@@ -155,6 +163,8 @@ public class AuthService(
     private static string? NormalizeEmail(string? email) =>
         string.IsNullOrWhiteSpace(email) ? null : email.Trim().ToLowerInvariant();
 
+    // Email is optional, but two accounts may not share one. Identity's email index is not unique,
+    // so this check is done here (two sign-ups at the very same moment could still slip through).
     private async Task EnsureEmailFreeAsync(string? email, string? exceptUserId, CancellationToken ct)
     {
         if (email is null) return;

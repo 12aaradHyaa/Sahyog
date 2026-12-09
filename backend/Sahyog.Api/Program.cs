@@ -149,7 +149,8 @@ var app = builder.Build();
 await using (var scope = app.Services.CreateAsyncScope())
 {
     var db = scope.ServiceProvider.GetRequiredService<AppDbContext>();
-    // Only applies migrations automatically when explicitly enabled (Docker/production).
+    // Only applies migrations automatically when explicitly enabled (meant for the planned Docker setup,
+    // whose database starts empty).
     // Locally, migrations are reviewed and applied by hand (see docs/database.md).
     if (config.GetValue("Database:ApplyMigrationsOnStartup", false))
         await db.Database.MigrateAsync();

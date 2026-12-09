@@ -41,7 +41,7 @@
             <dt class="col-sm-4">{{ 'admin.contactPerson' | t }}</dt>
             <dd class="col-sm-8">{{ org.fullName }}</dd>
             <dt class="col-sm-4">{{ 'admin.phone' | t }}</dt>
-            <dd class="col-sm-8"><a [href]="'tel:' + org.phone">{{ org.phone | phone }}</a></dd>
+            <dd class="col-sm-8"><a class="phone-link" [href]="'tel:' + org.phone">{{ org.phone | phone }}</a></dd>
             @if (org.email) {
               <dt class="col-sm-4">{{ 'admin.email' | t }}</dt>
               <dd class="col-sm-8">{{ org.email }}</dd>
