@@ -7,7 +7,7 @@ import { RequestDetails } from './request-details';
 
 /** An approved request as GET /api/requests/{id} sends it to the person who asked. */
 function approvedRequest(): ResourceRequest {
-  const giver = { displayName: 'Meera', isOrganisation: true, isVerified: true, districtName: 'Pune', area: 'Aundh', phone: '9876543210', addressLine: '12 MG Road' };
+  const giver = { displayName: 'Meera', isOrganisation: true, isVerified: true, districtName: 'Lucknow', area: 'Gomti Nagar', phone: '9876543210', addressLine: '12 Vibhuti Khand' };
   return {
     id: 7, status: 'Approved', quantity: 2, message: 'For my children', createdAt: '2026-12-01T10:00:00Z',
     updatedAt: '2026-12-02T10:00:00Z', handedOverAt: null,
@@ -49,7 +49,7 @@ describe('RequestDetails', () => {
     expect(text).toContain('You asked for 2 bags');
     expect(text).toContain('Meera');
     expect(text).toContain('Verified');
-    expect(text).toContain('12 MG Road');
+    expect(text).toContain('12 Vibhuti Khand');
     expect(text).toContain('Call or message them');
     expect(text).toContain('History');
     expect(text).toContain('Waiting for reply'); // first history step

@@ -13,7 +13,7 @@
       @if (auth.isLoggedIn()) {
         <a class="nav-link px-3" routerLink="/requests" routerLinkActive="active">{{ 'nav.myRequests' | t }}</a>
       }
-      <a class="nav-link px-3 bg-success-subtle text-success-emphasis" routerLink="/sehat" routerLinkActive="active">
+      <a class="nav-link px-3" routerLink="/sehat" routerLinkActive="active">
         <i class="bi bi-leaf me-1"></i>{{ 'sehat.name' | t }}
       </a>
       @if (auth.isAdmin()) {
@@ -40,6 +40,8 @@
   </div>
 </header>
 
+<!-- "sehatPreview" is the floating card component at the bottom of this file (#sehatPreview).
+     While it is shown, the page gets extra bottom space so the card never covers the last buttons. -->
 <main class="container py-3 py-md-4 page" [class.with-sehat-preview]="sehatPreview.visible()">
   <router-outlet />
 </main>

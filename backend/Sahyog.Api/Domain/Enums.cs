@@ -40,6 +40,14 @@ public static class RequestStatusExtensions
     /// <summary>
     /// "Open" requests still involve the resource: a member may have only one open request per listing.
     /// Keep in sync with the filtered unique index in AppDbContext.
+    ///
+    /// This is the one written definition of the rule, but database queries cannot call it:
+    /// EF Core can only turn simple comparisons into SQL, not our own C# methods. So the queries in
+    /// RequestService.CreateAsync, ResourceService.GetAsync and AdminService.GetSummaryAsync write
+    /// the same three statuses out by hand. Change all of them together.
+    ///
+    /// Not the same as the "In progress" tab of My Requests (RequestService.OpenStatuses), which
+    /// also includes Disputed and Unconfirmed because the member is still waiting for an outcome.
     /// </summary>
     public static bool IsOpen(this RequestStatus status) =>
         status is RequestStatus.Pending or RequestStatus.Approved or RequestStatus.HandedOver;

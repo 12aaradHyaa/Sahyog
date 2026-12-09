@@ -40,6 +40,10 @@ export class IncomingRequests {
 
   constructor() {
     // Load the list when the page opens, and again whenever ?resourceId= or ?filter= in the address changes.
+    // An effect re-runs whenever a signal it READ has changed. So we read the two address inputs here
+    // (resourceId is read only for that reason; load() uses its value later).
+    // Everything inside untracked() is NOT watched: otherwise the signals read inside load()
+    // (such as this.filter()) would also trigger this effect and reload the list at the wrong times.
     effect(() => {
       const fromAddress = this.filterParam();
       this.resourceId();

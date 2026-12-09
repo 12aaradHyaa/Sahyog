@@ -63,7 +63,12 @@ export class AuthService {
     return this.http.post<void>('/api/me/change-password', { currentPassword, newPassword });
   }
 
-  /** Forgets the login on this device and goes back to the home page. */
+  /**
+   * Forgets the login on this device and goes back to the home page.
+   * The server is not told: a JWT cannot be "switched off" there (no token list in Version 1),
+   * so a copy of the token would keep working until it expires. Deleting it here is enough for
+   * normal use, because the browser no longer has it to send.
+   */
   logout(): void {
     localStorage.removeItem(TOKEN_KEY);
     localStorage.removeItem(EXPIRES_KEY);
@@ -97,6 +102,9 @@ export class AuthService {
   /**
    * Called once when the app starts (see app.config.ts): asks the server for the
    * latest profile. A 401 here (token no longer valid) is handled by the interceptor.
+   * This is the only automatic refresh: if an admin verifies an organisation while it has the
+   * app open, its screens still show "being checked" until the page is reloaded. The API already
+   * allows it to act, because the server always checks the database, not this saved copy.
    */
   refreshOnStartup(): void {
     if (this.isLoggedIn()) {

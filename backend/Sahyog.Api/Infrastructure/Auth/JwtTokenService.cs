@@ -34,6 +34,11 @@ public static class TokenClaims
 /// Creates the JWT "entry pass" returned after login. The Angular app sends it back in the
 /// Authorization header on every request. It only carries the user id, name and roles:
 /// anything that can change (blocked, organisation verified) is read from the database.
+/// Roles are the exception: they are trusted from the token until it expires (see CurrentUser.IsAdmin).
+///
+/// The token is signed, not encrypted: anyone can read what is inside, but nobody can change it
+/// without our secret key. There is no server-side list of tokens, so logging out only deletes the
+/// token in the browser; a copied token stays valid until it expires (no revocation in Version 1).
 /// </summary>
 public class JwtTokenService(IOptions<JwtOptions> options, TimeProvider clock)
 {

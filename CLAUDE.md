@@ -1,7 +1,7 @@
 # CLAUDE.md: instructions for Claude Code on Sahyog
 
 Sahyog is a community resource sharing web app: members **give** items (Give Help), others **find** and **request** them (Find Help), the giver approves, hands over, and the receiver confirms. Admins verify organisations and handle problems.
-Solo student hackathon project, **deadline 2026-12-09**, must be deployed with Docker.
+Solo student hackathon project, **deadline 2026-12-09**, must be deployed with Docker (not done yet: the API Dockerfile is written but never built; no Compose file, frontend image or public URL).
 
 ## Read before changing things
 - Requirements, roles, business rules: `docs/requirements.md`
@@ -10,6 +10,8 @@ Solo student hackathon project, **deadline 2026-12-09**, must be deployed with D
 - Endpoints: `docs/api.md`
 - Tests and known issues: `docs/testing.md`
 - What is done / next: `docs/progress.md`
+- How the whole project works, for the user's viva: `docs/learning-guide.md`
+- Evaluator demo (accounts, steps, local demo data): `docs/demo-guide.md`
 
 ## Stack (do not change without asking the user)
 Angular + TypeScript + Bootstrap 5 · ASP.NET Core Web API (.NET 10, C#) · EF Core 10 · SQL Server (local: `.\SQLEXPRESS`, database `Sahyog`) · Docker + Docker Compose.
@@ -34,6 +36,7 @@ Angular + TypeScript + Bootstrap 5 · ASP.NET Core Web API (.NET 10, C#) · EF C
 - Test: `dotnet test backend/Sahyog.slnx` (needs `.\SQLEXPRESS`; creates `Sahyog_Tests`)
 - Run API: `dotnet run --project backend/Sahyog.Api --launch-profile http`, then http://localhost:5213/scalar
 - New migration: `dotnet tool run dotnet-ef migrations add <Name> --project backend/Sahyog.Api --output-dir Infrastructure/Data/Migrations`
+- Frontend (inside `frontend/`): `npm start` (dev server on http://localhost:4200, `/api` forwarded to the API), `npm test -- --watch=false`, `npm run build` (must stay under the 800 kB first-download budget)
 
 ## Definition of done for a feature
-Builds, relevant tests pass, docs updated (`docs/progress.md` at least), committed. After each major feature tell the user which files changed, what they do, the key functions, and the logic a judge might ask about.
+Builds, relevant tests pass, docs updated (`docs/progress.md` at least), ready for the user to commit (the user makes all commits and pushes). After each major feature tell the user which files changed, what they do, the key functions, and the logic a judge might ask about.

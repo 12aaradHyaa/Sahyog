@@ -25,14 +25,15 @@ Items marked *(planned)* do not exist yet; they show where that work will go.
 ```
 Sahyog_hackathon/
   CLAUDE.md, README.md
-  docs/                         requirements, architecture, database, api, testing, progress
+  docs/                         requirements, architecture, database, api, testing, progress,
+                                learning-guide (how it works, viva Q&A), demo-guide (evaluator demo)
   dotnet-tools.json             pinned dotnet-ef tool (dotnet tool restore)
   docker-compose.yml            (planned) web + api + db services
   .env.example                  (planned) names of the environment variables, no real values
   backend/
     Sahyog.slnx                 solution: API + tests
     Sahyog.Api/                 the Web API (see "Backend folders")
-      Dockerfile                builds and runs the API
+      Dockerfile                builds and runs the API (written, never built yet)
     Sahyog.Api.Tests/
       Unit/                     domain rules without a database
       Integration/              real HTTP calls against the Sahyog_Tests database
@@ -104,22 +105,23 @@ EF Core is an ORM: we write C# classes and LINQ queries, and EF Core writes the 
 2. An **HTTP interceptor** adds `Authorization: Bearer <token>` to every call after login.
 3. The API answers with JSON; TypeScript interfaces in `core/models.ts` describe its shape.
 4. Errors come back as `{ status, title }` (or per-field `errors`); a shared error handler shows `title` to the user.
-5. The app always calls relative `/api/...` addresses. In development `ng serve` (`localhost:4200`) forwards them to the API on `localhost:5213` using `frontend/proxy.conf.json`. In Docker both are served from one address and `/api` is forwarded to the API container.
+5. The app always calls relative `/api/...` addresses. In development `ng serve` (`localhost:4200`) forwards them to the API on `localhost:5213` using `frontend/proxy.conf.json`. In the planned Docker setup both would be served from one address and `/api` forwarded to the API container (not built yet).
 
 ## Feature workflows
 
 **Register / log in**
 `POST /api/auth/register` -> `AuthController.Register` -> `AuthService.RegisterAsync`: normalise phone, reject duplicates, check state/district, create the user with a hashed password (`UserManager.CreateAsync`), add role `Member`, return a JWT. Organisations start as `Pending`.
+On the screens, `login.ts` and `register.ts` read `?returnUrl=` (set by the item page's "Log in" / "Join Sahyog" links and by `authGuard`) and go back there after success, using `features/auth/return-url.ts` `safeReturnUrl`, which only accepts addresses inside the app (`/...`, never `//...` or `https://...`). A new organisation always goes to its profile instead, because it cannot act until verified.
 
 **Give Help (create a listing)**
 `POST /api/resources` -> `ResourceService.CreateAsync`: `CurrentUser.GetParticipantAsync` (not blocked, organisation verified) -> validate category and location -> `db.Resources.Add` -> `SaveChangesAsync`.
 
 **Find Help (search)**
-`GET /api/resources?search=rice&districtId=42` -> `ResourceService.SearchAsync`: start with active listings of allowed members, add each filter that was given, newest first, one page. `ToDto` removes phone/address for visitors.
+`GET /api/resources?search=rice&districtId=42` (no login needed) -> `[ApiController]` validates `ResourceSearchQuery` (PIN format; PIN together with state/district refused, 400) -> `ResourceService.SearchAsync`: start with active listings with quantity left whose owner may take part, add each filter that was given (words, category, state, district, exact PIN, always on the listing's own location), newest first, one page. `ToDto` leaves out phone and address unless the caller may see them.
 
 **Find Help screen** (`features/find-help`)
-`FindHelp.ngOnInit` takes the saved filters (first time: the member's own state and district) -> `ResourceService.search` -> `GET /api/resources?districtId=..&page=1&pageSize=12`. "Search", a category chip or "Show items" calls `search()`, which saves the filters and loads page 1 again; "Show more" loads the next page and adds it below. Loading, empty ("Nothing found yet" + "Search all places") and error ("Try again") states are shown.
-`ResourceDetails` loads `GET /api/resources/{id}` and decides which box to show from the API's answer: `isMine` -> "This is your listing", `myOpenRequestId` -> "You have asked" + link, visitor -> "Log in to ask", `canParticipate=false` -> organisation notice, otherwise the request form. The phone, Call/WhatsApp buttons and address appear only when the API sent them (`contactHidden=false`). The quantity box only allows 1..available; the API checks again, and if it refuses (for example someone else got the last items) its message is shown and the page reloads the latest quantity.
+`FindHelp.ngOnInit` takes the saved filters (first time: no location, so every place is searched; the profile location is never used) -> `ResourceService.search` -> `GET /api/resources?page=1&pageSize=12`. A place is chosen in one of two ways, in the "PIN code or area" panel: an exact PIN (`searchByPin`, which requires a valid 6-digit PIN) or a state/district ("Show items in this area"). `keepOneLocationMethod` makes them exclusive: typing a PIN clears the state and district, choosing a state or district clears the PIN (the API also refuses both together). "Search", a category chip or either location button calls `search()`, which saves the filters and loads page 1 again; `browseAllLocations()` drops the PIN, state and district but keeps the words and category. The line under the filters says which place is in use ("PIN code 226024", "Lucknow, Uttar Pradesh" via `showAreaName`, or "all locations"). "Show more" loads the next page and adds it below. Loading, empty (a PIN- or area-specific message + "Browse all locations") and error ("Try again") states are shown.
+`ResourceDetails` loads `GET /api/resources/{id}` and decides which box to show from the API's answer: `isMine` -> "This is your listing", `myOpenRequestId` -> "You have asked" + link, visitor -> "Log in" / "Join Sahyog" (both with `returnUrl` back to the item), `canParticipate=false` -> organisation notice, otherwise the request form. The phone, Call/WhatsApp buttons and address appear only when the API sent them (`contactHidden=false`). When contacts are hidden, a visitor is asked to log in; a logged-in account that cannot take part yet is told the phone number appears once it can. The quantity box only allows 1..available; the API checks again, and if it refuses (for example someone else got the last items) its message is shown and the page reloads the latest quantity.
 
 **Give Help screens** (`features/give-help`)
 - *My listings*: `GET /api/resources/mine`. Status badge from the API's data: hidden by admin (`deactivationNote`), closed (`isActive=false`), none left (quantity 0) or shown. Close asks for confirmation, then `POST /deactivate` (the API declines waiting requests); "Show again" calls `POST /activate` (not offered for admin-hidden listings; the API refuses those anyway).
@@ -141,10 +143,10 @@ EF Core is an ORM: we write C# classes and LINQ queries, and EF Core writes the 
 `POST /api/requests/{id}/approve` (or `reject`, `handed-over`, `received`, `not-received`, `cancel`) -> `RequestService` checks the caller is the giver or requester -> calls the matching `ResourceRequest` method, which checks the current status, changes it, adjusts quantity if needed and adds a history row -> save -> the response includes `allowedActions` for the next buttons.
 
 **Automatic changes**
-`RequestHousekeepingWorker` runs every hour -> `RequestHousekeeping.RunAsync` finds pending requests older than 14 days (-> Expired) and handed-over requests older than 7 days (-> Unconfirmed).
+`RequestHousekeepingWorker` (a `BackgroundService`, registered in `Program.cs` when `BackgroundJobs:Enabled` is true) waits 30 seconds after startup, then runs once an hour. Each run creates a new DI scope (the worker is a singleton, `AppDbContext` is scoped) and calls `RequestHousekeeping.RunAsync`, which loads at most 500 overdue requests (oldest `Id` first): pending for 14 days -> `TryExpire` (Expired), handed over 7 days ago -> `TryMarkUnconfirmed` (Unconfirmed, admin review). The rules themselves live in `ResourceRequest`; history rows have `ChangedById = null`, shown as "Sahyog (automatic)". There is no frontend part: members see the new status the next time a page loads. Limits: a change can be up to an hour late; with several API instances each would run the job (one instance is assumed); a failed run is logged and retried next hour. Integration tests turn the worker off and call `RunAsync` directly (`HousekeepingTests`).
 
 **Admin**
-`/api/admin/*` is protected by `[Authorize(Roles = "Admin")]`. `AdminService` verifies/rejects organisations, blocks users, resets passwords, hides listings; `RequestService.AdminResolveAsync` closes disputes.
+`/api/admin/*` is protected by `[Authorize(Roles = "Admin")]`. `AdminService` verifies/rejects organisations, blocks users, resets passwords, hides listings; `RequestService.AdminResolveAsync` closes disputes. Password reset, hiding a listing, admin cancel and the all-requests list have no screen yet (API and tests only).
 
 **Sahyog Sehat**
 One featured article at a time. Life of an article (`Domain/SehatArticle.cs`): *draft* (`PublishedAt` null, admins only) -> *published* (`IsFeatured` true, everyone sees it) -> *replaced* (when the next one is published; kept, hidden, cannot be edited).
@@ -156,7 +158,7 @@ One featured article at a time. Life of an article (`Domain/SehatArticle.cs`): *
 
 **Admin screens** (`features/admin`)
 Who may open them: `adminGuard` sends visitors to login and members home, and the nav shows "Admin" only to admins. That is only convenience: every `/api/admin` call checks the Admin role on the server (403 otherwise), and the admin pages show the API's message if that happens.
-- *Overview* (`/admin`): `GET /api/admin/summary`; three cards (Organisations, Users, Problems) with the numbers waiting.
+- *Overview* (`/admin`): `GET /api/admin/summary`; four cards (Organisations, Users and Problems with the numbers waiting, plus Sahyog Sehat).
 - *Organisations*: `GET /api/admin/users?organisationStatus=Pending&pageSize=50`. Shows organisation name, contact person, phone, email, full address, joined date. Approve -> "Approve ...?" confirm -> `POST /verify-organisation`. Reject -> reason box (required; the button stays disabled while it is empty) -> confirm -> `POST /reject-organisation { note }`. After either, the list loads again; an API refusal is shown above the list.
 - *Users*: `GET /api/admin/users?search=&blocked=&page=&pageSize=20` (search by name, organisation or phone; All / Active only / Blocked only). Each account shows status badges (Active/Blocked, Admin, organisation status), phone, email, area and the block reason. Block -> reason box (required) -> confirm -> `POST /block { note }`; Unblock -> confirm -> `POST /unblock`. The admin's own account is marked "You" without a Block button (the API refuses it too). The API never sends passwords or tokens.
 - *Sahyog Sehat*: see above.
@@ -181,12 +183,89 @@ Who may open them: `adminGuard` sends visitors to login and members home, and th
 | `Infrastructure/Data/DataSeeder.cs` | Inserts states, districts, categories, roles, first admin |
 | `Infrastructure/Auth/JwtTokenService.cs` | `CreateToken` |
 
-## Authentication flow
-1. `POST /api/auth/login` with phone + password.
-2. `AuthService` normalises the phone, checks the password with ASP.NET Core Identity (hashed, lockout after 5 tries).
-3. `JwtTokenService` creates a signed token (user id, name, roles), valid 7 days.
-4. The frontend stores the token and sends `Authorization: Bearer <token>` on each call.
-5. The API validates the signature. `CurrentUser` then loads the user from the database, so blocking or verifying takes effect immediately even with an old token.
+## Authentication lifecycle (login token from start to end)
+1. **Create.** `POST /api/auth/login` (or register). `AuthService.LoginAsync` normalises the phone, checks the password with Identity (`CheckPasswordSignInAsync`: hashed password, lockout after 5 wrong tries), refuses blocked accounts, then `JwtTokenService.CreateToken` signs a token (HMAC-SHA256) holding the user id (`sub`), display name and roles, valid 7 days (`Jwt:ExpiryDays`). The response is `{ token, expiresAt, user }`.
+2. **Store.** Angular's `AuthService.saveSession` keeps the token, its expiry and the profile in `localStorage` (`sahyog.token`, `sahyog.expiresAt`, `sahyog.user`) and sets the `user` signal, so a page refresh keeps you logged in (`restoreSession`).
+3. **Refresh the profile.** On app start `app.config.ts` runs `AuthService.refreshOnStartup()` -> `GET /api/me`. This is the only automatic refresh: changes made by an admin (for example organisation verified) show in the screens after the next app start. The server is never affected by this, because it always checks the database.
+4. **Send.** `authInterceptor` adds `Authorization: Bearer <token>` to every `/api/` call (only our own API).
+5. **Check on the server.** `AddJwtBearer` (`Program.cs`) checks signature, issuer, audience and expiry; failure -> 401. Then `CurrentUser` loads the account from the database on each request that needs it, so blocking takes effect at once, even for a token issued earlier.
+6. **Expire.** After 7 days the API answers 401. There is no refresh token: the member logs in again. The `token` getter in `AuthService` also stops sending a token whose `expiresAt` has passed.
+7. **Log out.** `AuthService.logout()` deletes the three `localStorage` entries. The server is not told and there is no token blocklist, so a copied token would work until it expires.
+8. **401 vs 403 in the app.** The interceptor logs out on 401 (token invalid). A 403 (blocked, organisation not verified, not an admin) does not log out; the page shows the API's message.
+
+Limitation: if the 7 days end while the app stays open, the screens still look logged in (the saved profile), the API answers 401 with "please log in again", and the interceptor does not log out because no token was sent. Reloading the page fixes it (`restoreSession` clears the expired login).
+
+## Authorization layers (who may do what)
+Several layers, each with one job. Only the server layers are security; the Angular guards only spare people from screens they cannot use.
+
+| # | Layer | Where | What it checks | Based on |
+|---|---|---|---|---|
+| 1 | Route guards | `frontend/src/app/core/guards.ts` (`authGuard`, `adminGuard`, `guestGuard`) | Show the page or send the person to login/home | The saved profile in the browser (can be faked, so it is not security) |
+| 2 | Token check | `Program.cs` `AddJwtBearer`, `app.UseAuthentication()` | Is the token genuine and not expired? Else 401 | The token signature |
+| 3 | Controller attributes | `[Authorize]` (`RequestsController`, `MeController`, some `ResourcesController` actions), `[Authorize(Roles = Admin)]` (`AdminController`, `SehatAdminController`), `[AllowAnonymous]` (search, details, Sehat reading) | Logged in? Has the Admin role? Else 401 / 403 | Claims inside the token |
+| 4 | Account state | `Common/CurrentUser.cs`: `GetAsync` (exists, not blocked), `GetParticipantAsync` (also: organisation verified) | 403 with a friendly reason | The database, on every call |
+| 5 | Ownership / relationship | `ResourceService.GetOwnListingAsync` (owner only, 403), `RequestService.EnsureCanView` (requester, giver or admin, else **404**), `ActAsProviderAsync` / `ActAsRequesterAsync` (right person, 403), `RequestService.EnsureAdmin`, `AdminService.BlockUserAsync` (not yourself) | Is this *your* listing / request? | The database row |
+| 6 | Status rules | `ResourceRequest.EnsureStatus`, `SehatArticle.Edit` / `EnsureCanPublish` | Is this action allowed *now*? Else 409 | The row's current status |
+
+Why 404 instead of 403 in layer 5: answering "forbidden" would confirm that request number N exists; "not found" reveals nothing.
+
+## Contact privacy (where phone numbers and addresses are filtered)
+All filtering happens on the server before the JSON is built; the Angular screens only show what arrives.
+
+| Data | Filtered in | Shown when |
+|---|---|---|
+| Giver's phone on a listing | `ResourceService.ToDto` | Viewer is the owner, or `CurrentUser.CanSeeContactDetailsAsync()` is true (logged in, not blocked, and allowed to take part or an admin). Otherwise `null` and `contactHidden = true`. |
+| Giver's pickup address on a listing | `ResourceService.ToDto` | As above **and** the giver is an organisation or chose "show my full address" (`AppUser.IsAddressPublic`). The listing's own address is used, else the profile address. |
+| Admin's reason for hiding a listing | `ResourceService.ToDto` | Only the owner and admins. |
+| Giver's phone / address on a request | `RequestService.ToDto` | Phone: to anyone who may open the request (requester, giver, admin). Address: if `IsAddressPublic`, or the viewer is the giver. |
+| Requester's phone on a request | `RequestService.ToDto` + `RequestStatusExtensions.SharesRequesterContact()` | Hidden from the giver until approval. Shared in Approved, HandedOver, Completed, Disputed, Unconfirmed, ClosedNotReceived; hidden again after Rejected, Cancelled, Expired. Admins always see it. |
+| Requester's address | `RequestService.ToDto` | Never sent. |
+| Listing title, description, category, quantity, locality (`Area`), district, state, PIN, giver's display name, Verified badge | `ResourceService.ToDto` | Everyone, including visitors (public discovery). |
+
+What a visitor cannot do, and where it is stopped (the server, not the screen):
+- Read a phone number or full address: not in the JSON of `GET /api/resources` or `GET /api/resources/{id}` (`ToDto`). A made-up or expired token is treated like no token on these public endpoints.
+- Ask for an item: `POST /api/requests` is in `RequestsController`, which has `[Authorize]` -> 401. The item page shows "Log in" / "Join Sahyog" instead of the form, but that is only convenience.
+- Open a request by guessing its number: `[Authorize]` -> 401 (a logged-in stranger gets 404 from `EnsureCanView`).
+- Profile and admin data: `MeController` `[Authorize]`, `AdminController` `[Authorize(Roles = Admin)]` -> 401.
+
+Checked by `VisitorPrivacyTests` (they read the raw JSON) and, read-only, against all 14 listings in the local database on 2026-12-09: no phone number or saved address appeared in any visitor response.
+| Account details in the admin user list | `AdminService.ToAdminUserDto` | Admins only. Never contains password hashes or tokens. |
+
+## Concurrency (two people acting at the same moment)
+**What is protected**
+- *Listing quantity* (`Resource.RowVersion`, a SQL Server `rowversion`). Every UPDATE of a listing includes "the row still has the version I loaded". Two approvals that both reserve the last items: the second save matches no row, EF Core throws `DbUpdateConcurrencyException`, and `ApiExceptionHandler` answers 409 "Someone else changed this at the same time". The same token protects an old edit form (`ResourceService.UpdateAsync` compares the form's `version` first, then the UPDATE checks again). Approve and every cancel of an *approved* request change the listing's quantity, so they are all covered.
+- *One open request per member per listing*: filtered unique index `UX_Requests_OneOpenPerMemberPerListing`. Two identical requests at once: the database refuses the second, shown as 409.
+- *One featured Sehat article*: unique index `UX_SehatArticles_OneFeatured` plus a transaction in `SehatService.PublishAsync`.
+- *Quantity never below 0*: check constraint `CK_Resources_QuantityAvailable` as a last line of defence.
+- *All-or-nothing saves*: one `SaveChangesAsync` writes the request, the listing and the history row in one transaction.
+
+**What is not protected (known limitations)**
+- *The `Requests` table has no rowversion.* Two actions on the same request that do not both change the listing are both saved; the last one wins (both history rows remain). Examples: the giver presses "I have given it" while the requester presses "Cancel" (the request ends Cancelled and the quantity is released although the item was handed over); or the hourly expiry runs in the same instant as an approval. The time window is a fraction of a second, so it is unlikely at this scale. Fix: add a `RowVersion` to `ResourceRequest` (a schema change and migration, so it needs approval).
+- *"At most 5 pending requests"* (`RequestService.CreateAsync`) counts first and inserts after, so two requests sent at exactly the same moment could make it 6.
+- *Email uniqueness* (`AuthService.EnsureEmailFreeAsync`) is also check-then-insert; Identity's email index is not unique (phone numbers are, by a unique index).
+
+## Known limitations and security points (need a decision)
+These are written down on purpose and **not** changed silently, because each fix changes security behaviour.
+
+**1. Forwarded headers are trusted from anyone** (`Program.cs`, `ForwardedHeadersOptions`).
+- *What it does:* `KnownIPNetworks` and `KnownProxies` are cleared, so the API believes any `X-Forwarded-For` header. This was set up for the planned Docker reverse proxy, which does not exist yet.
+- *Why it matters:* the login rate limit (100 per minute) is counted per client IP. If the API can be reached directly, a caller can send a different fake IP with each attempt and the limit never triggers. (Identity's lockout after 5 wrong passwords per account still applies.)
+- *Options:* (a) when `docker-compose.yml` is written, keep the API port private so only the web container can reach it; (b) list only the proxy's network in `KnownIPNetworks`; (c) turn on forwarded headers only through configuration in production. Getting (b) wrong behind a proxy would make every user share the proxy's IP, so all logins would share one 100-per-minute limit; test it when Docker is set up.
+
+**2. The Admin role is read from the token** (`CurrentUser.IsAdmin`, `[Authorize(Roles = Admin)]`).
+- *What it does:* roles are copied into the token at login and trusted until it expires (7 days). Blocking is checked in the database, roles are not.
+- *Why it matters:* if an admin's role were removed, they would keep admin access until the token expires. Today nothing in Sahyog removes a role (admins come only from the seeder), so this cannot happen yet.
+- *Options:* (a) check the role in the database in `CurrentUser.IsAdmin` and on admin endpoints (`UserManager.IsInRoleAsync`; one extra query per admin call); (b) shorter tokens for admins; (c) a "security stamp" checked on each call, so changing the stamp ends all old tokens. Option (a) is the simplest if role removal is ever added.
+
+**3. Other limitations**
+- No server-side logout or token revocation (see lifecycle above). The token is kept in `localStorage`, which page scripts can read; Angular escapes all displayed text and the app never uses `innerHTML`, which reduces the cross-site scripting risk.
+- HTTPS is not configured in the API (no HTTPS redirection); it is expected from the hosting proxy, which is not set up yet.
+- Rate limiting covers only register and login.
+- Search uses `Contains` (SQL `LIKE '%text%'`), which cannot use an index; fine for Version 1 data sizes.
+- Profile changes made by an admin reach the screens after the app restarts (see lifecycle step 3).
+- The background job assumes a single API instance.
+- Registration answers "already registered" for a phone number that has an account, so someone could find out whether a number uses Sahyog (login does not reveal this). Usual for sign-up forms; the auth rate limit slows down mass checking.
+- The listing's locality, PIN and the giver's display name are public by design (they are needed to discover help).
 
 ## Errors
 Services throw `BusinessRuleException` (400/409), `NotFoundException` (404) or `ForbiddenException` (403) with friendly messages. `ApiExceptionHandler` converts them into standard JSON "problem details". Unexpected errors are logged and return a generic message. Validation errors from request classes return 400 with per-field messages.
@@ -222,11 +301,11 @@ Three kinds of folders under `src/app`, the usual Angular layout:
 | Folder | Pages |
 |---|---|
 | `app/features/home/` | `home`: start page with Find Help / Give Help. |
-| `app/features/auth/` | `login`, `register` (person or organisation), `profile` (edit details, change password). |
-| `app/features/find-help/` | `find-help` (search box, category chips, location filters, results with "Show more"), `resource-details` (item, giver contact, "Ask for this item" form), `find-help-filters` (remembers the last search; starts with the member's district). |
+| `app/features/auth/` | `login`, `register` (person or organisation), `profile` (edit details, change password), `return-url` (`safeReturnUrl`: go back to the item after login/joining, only inside the app). |
+| `app/features/find-help/` | `find-help` (search box, category chips, "PIN code or area" panel: exact PIN or state/district, "Browse all locations", results with "Show more"), `resource-details` (item, giver contact when the API sends it, "Ask for this item" form or Log in / Join links), `find-help-filters` (remembers the last search while the app is open; starts with no location filter). |
 | `app/features/give-help/` | `my-listings` (status, waiting requests, edit / close / show again), `listing-form` (new + edit, sends `version`), `incoming-requests` (requests for my items, Open/Finished/All, one listing via `?resourceId=`), `give-tabs`. |
 | `app/features/my-requests/` | `my-requests` (`/requests`: things I asked for, In progress/Finished/All, "what happens next" text, the allowed buttons), `request-details` (`/requests/:id`: item, giver contact, my message, buttons, full history). |
-| `app/features/admin/` | `admin-home` (`/admin`: three cards with counts), `organisations` (`/admin/organisations`: approve / reject waiting organisations), `users` (`/admin/users`: search, block / unblock), `problems` (`/admin/problems`: review and close disputed or unconfirmed requests), `admin-tabs`. Loaded only when opened (`loadComponent`). |
+| `app/features/admin/` | `admin-home` (`/admin`: four cards, three with counts), `sehat-editor` (`/admin/sehat`), `organisations` (`/admin/organisations`: approve / reject waiting organisations), `users` (`/admin/users`: search, block / unblock), `problems` (`/admin/problems`: review and close disputed or unconfirmed requests), `admin-tabs`. Loaded only when opened (`loadComponent`). |
 | `app/features/sehat/` | `sehat-article` (`/sehat`: the featured article with category, date, text and the medical disclaimer; empty state when nothing is published). The admin editor is `features/admin/sehat-editor` (`/admin/sehat`). |
 | `app/features/not-found/` | `not-found`: shown for any unknown address. |
 
@@ -236,7 +315,7 @@ Three kinds of folders under `src/app`, the usual Angular layout:
 |---|---|
 | `src/styles.css` | Sahyog colours and mobile-friendly sizes on top of Bootstrap. |
 
-Angular 22 redraws a component only when one of its signals or inputs changes (OnPush by default). That is why screen state (loading, errors, lists) is kept in signals, and `field-error` copies its form control state into a signal.
+The app does not use zone.js (it is not in `package.json`), so Angular updates the screen when a signal or input it reads changes. That is why screen state (loading, errors, lists) is kept in signals, and `field-error` copies its form control state into a signal.
 
 The frontend never re-implements business rules: request buttons come from the API's `allowedActions`, and contact details are shown only when the API sends them.
 
@@ -244,9 +323,18 @@ The frontend never re-implements business rules: request buttons come from the A
 
 | File | Status | What it does |
 |---|---|---|
-| `backend/Sahyog.Api/Dockerfile` | Written, not built yet | Builds and runs the API on port 8080. |
+| `backend/Sahyog.Api/Dockerfile` | Written, **never built or run** (Docker is not installed on the development machine) | Multi-stage build; runs the API on port 8080 as a non-root user. |
 | `frontend/Dockerfile` | Planned | Builds the Angular app and serves it with a small web server that also forwards `/api` to the API container. |
 | `docker-compose.yml` (repo root) | Planned | Starts `web`, `api` and `db` (SQL Server) together. |
 | `.env.example` (repo root) | Planned | Lists the environment variables (connection string, JWT key, first admin) with placeholder values. The real `.env` is never committed. |
 
-Hosting provider: waiting for the user's instructions (must be free).
+Hosting provider: waiting for the user's instructions (must be free). There is no public URL yet.
+
+Work left before deployment:
+1. Install Docker, build and run the API image; fix anything that fails.
+2. Write `frontend/Dockerfile` (Angular production build + a small web server that forwards `/api`), `docker-compose.yml` (web, api, db) and `.env.example` (placeholder values only).
+3. Decide the forwarded-headers setting (see "Known limitations and security points", item 1) and keep the API port private to the compose network.
+4. Choose a free host (the user's decision), set the real secrets there as environment variables, turn on `Database__ApplyMigrationsOnStartup` for the empty database, and check HTTPS comes from the host.
+5. Run the manual checklist in `testing.md` against the deployed site.
+
+Comments in `Program.cs` about "the web container" and the reverse proxy describe this planned setup, not something that runs today.

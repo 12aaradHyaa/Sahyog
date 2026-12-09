@@ -34,12 +34,15 @@ public class ResourceService(AppDbContext db, CurrentUser currentUser, LocationV
         if (filters.CategoryId > 0)
             query = query.Where(r => r.CategoryId == filters.CategoryId);
 
-        // A district is more specific than a state, so use it when both are given.
+        // Location filters use the listing's own pickup location (never the giver's profile).
+        // State and district both apply, so a district from another state finds nothing.
+        if (filters.StateId > 0)
+            query = query.Where(r => r.StateId == filters.StateId);
         if (filters.DistrictId > 0)
             query = query.Where(r => r.DistrictId == filters.DistrictId);
-        else if (filters.StateId > 0)
-            query = query.Where(r => r.StateId == filters.StateId);
 
+        // PIN search is an exact match: 226024 does not include 226016, even in the same district.
+        // (The query class refuses a PIN together with a state or district.)
         if (!string.IsNullOrWhiteSpace(filters.PinCode))
             query = query.Where(r => r.PinCode == filters.PinCode);
 
@@ -76,6 +79,7 @@ public class ResourceService(AppDbContext db, CurrentUser currentUser, LocationV
         if (currentUser.Id is not null)
         {
             // A member who already asked for this item gets a link to their request instead of the "Ask" button.
+            // Same three statuses as RequestStatusExtensions.IsOpen(), written out so EF Core can turn them into SQL.
             var myOpenRequestId = await db.Requests
                 .Where(x => x.ResourceId == id && x.RequesterId == currentUser.Id &&
                             (x.Status == RequestStatus.Pending || x.Status == RequestStatus.Approved || x.Status == RequestStatus.HandedOver))
@@ -136,8 +140,12 @@ public class ResourceService(AppDbContext db, CurrentUser currentUser, LocationV
 
         // Optimistic concurrency: the form says which version of the listing it was filled from.
         // If a request was approved meanwhile, the quantity in the form is out of date, so refuse.
+        // Version is the listing's RowVersion as Base64 text (ToDto creates it). If the client sends
+        // no version, this check is skipped and the edit simply overwrites the listing; our Angular
+        // form always sends it.
         if (form.Version is not null)
         {
+            // A rowversion is 8 bytes; 16 is just a buffer big enough for any valid value.
             var expected = new byte[16];
             if (!Convert.TryFromBase64String(form.Version, expected, out var length) ||
                 !resource.RowVersion.AsSpan().SequenceEqual(expected.AsSpan(0, length)))
@@ -158,6 +166,8 @@ public class ResourceService(AppDbContext db, CurrentUser currentUser, LocationV
     /// <summary>Owner stops showing a listing. Requests still waiting for a reply are rejected automatically.</summary>
     public async Task<ResourceDto> DeactivateAsync(int id, CancellationToken ct)
     {
+        // GetAsync, not GetParticipantAsync: an organisation that is waiting or was rejected may
+        // still close its own listings (taking things down is always allowed; putting up is not).
         await currentUser.GetAsync(ct);
         var resource = await GetOwnListingAsync(id, ct);
         await CloseListingAsync(resource, adminNote: null, ct);

@@ -51,6 +51,8 @@ public class AuthService(
 
     public async Task<AuthResponse> LoginAsync(LoginRequest req, CancellationToken ct)
     {
+        // The same message for "no such number" and "wrong password", so nobody can use the login
+        // form to find out which phone numbers have an account.
         const string wrong = "The mobile number or password is wrong. Please try again.";
         if (!PhoneNumber.TryNormalize(req.Phone, out var phone)) throw new BusinessRuleException(wrong);
 
@@ -62,6 +64,8 @@ public class AuthService(
         if (result.IsLockedOut)
             throw new BusinessRuleException("Too many wrong tries. Please wait 5 minutes and try again.");
         if (!result.Succeeded) throw new BusinessRuleException(wrong);
+        // Checked only after the correct password, so a stranger cannot learn that an account is blocked.
+        // Blocking also stops tokens issued earlier: CurrentUser.GetAsync checks IsBlocked on every call.
         if (user.IsBlocked)
             throw new ForbiddenException("Your account has been blocked. Please contact Sahyog support.");
 

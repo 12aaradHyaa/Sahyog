@@ -7,7 +7,7 @@ import { MyRequests } from './my-requests';
 
 /** A request as GET /api/requests/mine would send it to the person who asked. */
 function myRequest(id: number, status: RequestStatus, allowedActions: RequestAction[]): ResourceRequest {
-  const giver = { displayName: 'Meera', isOrganisation: false, isVerified: false, districtName: 'Pune', area: 'Aundh', phone: '9876543210', addressLine: null };
+  const giver = { displayName: 'Meera', isOrganisation: false, isVerified: false, districtName: 'Lucknow', area: 'Gomti Nagar', phone: '9876543210', addressLine: null };
   const me = { ...giver, displayName: 'You' };
   return {
     id, status, quantity: 2, message: null, createdAt: '2026-12-01T10:00:00Z', updatedAt: '2026-12-01T10:00:00Z', handedOverAt: null,

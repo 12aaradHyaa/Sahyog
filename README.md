@@ -8,24 +8,38 @@
 People who want to help often don't know who needs what, and people in need don't know where help is available. NGOs and hospitals have no simple shared place to list what they can give, and there is rarely a record of whether help actually reached the person.
 
 ## Features (Version 1)
-- **Find Help**: search items by name, filter by state, district, PIN code and category.
+- **Find Help**: anyone, without logging in, can browse items, search by name and category, and choose a place by exact PIN code or by state and district (one or the other). It starts with all locations; nobody's profile location is used as a filter.
 - **Give Help**: list items with quantity; edit or close listings.
 - **Requests**: ask for an item; the giver approves or rejects; the giver confirms "I have given it"; the receiver confirms "I have received it".
 - **Fair quantities**: quantity is reserved on approval and returned if cancelled; no double-booking; one open request per item per person.
-- **Privacy**: phone numbers only for logged-in members; the requester's number is shared with the giver only after approval.
+- **Privacy**: visitors see the item, its locality, district, state and PIN, but never a phone number or full address; the API leaves these out of its answers, so they never reach the browser. Logged-in members who can take part see the giver's phone (Call / WhatsApp) and, where the giver allows it, the pickup address. The requester's number is shared with the giver only after approval.
+- **Login only to ask**: asking for an item needs a login (the API answers 401 otherwise). "Log in" and "Join Sahyog" on an item bring the person back to that item.
 - **Verified organisations**: NGOs and hospitals are checked by an admin and get a badge.
-- **Admin**: verify organisations, block users, reset passwords, hide listings, resolve "I did not receive it" disputes.
+- **Admin**: verify or reject organisations, block and unblock users, resolve "I did not receive it" disputes. Resetting a password, hiding a listing and cancelling a request are available in the API only (no screen yet).
 - **Transparency**: full history of every request.
 - **Sahyog Sehat**: one featured article from the Sahyog team (Homemade Recipes, Health Facts & News, Inspiring Stories or Wellness Tips), shown on its own page and as a small card in the corner. Admins write, edit and publish it.
+
+## Current status (2026-12-09)
+| Area | Status |
+|---|---|
+| All features above, frontend + backend | Done and tested: 87 backend tests and 82 frontend tests pass, production build succeeds (about 792 kB first download); see `docs/testing.md` |
+| Admin password reset, hide listing, admin cancel, list of all requests | API and tests only, no screen |
+| API Docker image (`backend/Sahyog.Api/Dockerfile`) | Written, **never built** (Docker is not installed on the development machine) |
+| Frontend Docker image, `docker-compose.yml`, `.env.example` | **Not written yet** |
+| Public deployment / URL | **Not done** (waiting for a free hosting choice) |
+| Hindi, SMS OTP, maps, photos, self-service password reset | Not implemented (future) |
+
+Known limitations and security points that need a decision: `docs/architecture.md` ("Known limitations and security points").
 
 ## Technology
 | Part | Technology |
 |---|---|
-| Frontend | Angular 22, TypeScript, Bootstrap 5 *(in progress)* |
+| Frontend | Angular 22, TypeScript, Bootstrap 5 |
 | Backend | ASP.NET Core Web API, C#, .NET 10 |
 | Database | SQL Server 2025 Express, Entity Framework Core 10 |
 | Auth | ASP.NET Core Identity (password hashing) + JWT |
-| Deployment | Docker, Docker Compose |
+| Tests | xUnit (backend unit + integration), Vitest (frontend) |
+| Deployment | Not deployed. Docker: API Dockerfile written but never built; frontend Dockerfile and Docker Compose planned |
 
 ## Project structure
 ```
@@ -35,7 +49,8 @@ Sahyog_hackathon/
     Sahyog.Api/              the Web API (see docs/architecture.md)
     Sahyog.Api.Tests/        unit + integration tests
   frontend/                  Angular app (see docs/architecture.md)
-  docs/                      requirements, architecture, database, API, testing, progress
+  docs/                      requirements, architecture, database, API, testing, progress,
+                             learning guide, demo guide
   dotnet-tools.json          pins the EF Core command-line tool
   CLAUDE.md                  instructions for Claude Code
 ```
@@ -44,23 +59,24 @@ Sahyog_hackathon/
 
 ### Prerequisites
 - .NET SDK 10
-- SQL Server (Express is fine) with a database named `Sahyog`
+- SQL Server (Express is fine). The `Sahyog` database is created by step 2.
 - Node.js + npm (for the frontend)
 
 ### 1. Configure secrets (once)
 Secrets are kept in .NET user-secrets, outside the repository:
 ```
 dotnet user-secrets set "Jwt:Key" "<any random text of 32+ characters>" --project backend/Sahyog.Api
-dotnet user-secrets set "Seed:AdminPhone" "9000000001" --project backend/Sahyog.Api
+dotnet user-secrets set "Seed:AdminPhone" "<10-digit mobile number for the admin>" --project backend/Sahyog.Api
 dotnet user-secrets set "Seed:AdminPassword" "<choose a password>" --project backend/Sahyog.Api
 ```
-The connection string for `.\SQLEXPRESS` with Windows Authentication is in `appsettings.Development.json`. Change it if your server is different.
+The connection string for `.\SQLEXPRESS` with Windows Authentication (no password in it) is in `appsettings.Development.json`. Change it if your server is different. Never put real passwords or keys in `appsettings*.json`: they are committed to git.
 
-### 2. Create the tables
+### 2. Create the database and tables (EF Core migrations)
 ```
 dotnet tool restore
 dotnet tool run dotnet-ef database update --project backend/Sahyog.Api
 ```
+`dotnet tool restore` installs the pinned `dotnet-ef` tool from `dotnet-tools.json`. `database update` creates the `Sahyog` database if needed and applies the migrations in `backend/Sahyog.Api/Infrastructure/Data/Migrations`. On an existing database, first review the SQL (see "Safe workflow" in `docs/database.md`).
 
 ### 3. Run the API
 ```
@@ -72,11 +88,11 @@ dotnet run --project backend/Sahyog.Api --launch-profile http
 
 On first start the API adds states, districts, categories and the admin account.
 
-### 4. Run the tests
+### 4. Run the backend tests
 ```
 dotnet test backend/Sahyog.slnx
 ```
-(creates a separate `Sahyog_Tests` database)
+The integration tests create and reset a separate `Sahyog_Tests` database; they refuse to reset any database whose name does not end in `_Tests`, so `Sahyog` is never touched.
 
 ### 5. Run the frontend
 With the API running (step 3), in a second terminal:
@@ -87,19 +103,23 @@ npm start
 ```
 Open http://localhost:4200. Calls to `/api` are forwarded to the API by `frontend/proxy.conf.json`.
 
-Frontend tests: `npm test -- --watch=false` (inside `frontend/`).
+Inside `frontend/`:
+- Frontend tests: `npm test -- --watch=false` (Vitest; every API call is faked)
+- Production build: `npm run build` (output in `frontend/dist/frontend`)
 
 ## Database configuration
 | Setting | Where | Example |
 |---|---|---|
-| `ConnectionStrings:Sahyog` | `appsettings.Development.json` locally, env var `ConnectionStrings__Sahyog` in Docker | `Server=.\SQLEXPRESS;Database=Sahyog;Trusted_Connection=True;TrustServerCertificate=True` |
+| `ConnectionStrings:Sahyog` | `appsettings.Development.json` locally, env var `ConnectionStrings__Sahyog` in the planned Docker setup | `Server=.\SQLEXPRESS;Database=Sahyog;Trusted_Connection=True;TrustServerCertificate=True` |
 | `Jwt:Key` | user-secrets / env `Jwt__Key` | 32+ random characters |
 | `Seed:AdminPhone`, `Seed:AdminPassword` | user-secrets / env | first admin login |
-| `Database:ApplyMigrationsOnStartup` | env (Docker only) | `true` |
+| `Database:ApplyMigrationsOnStartup` | env, planned Docker setup only (default `false`) | `true` |
 
 `TrustServerCertificate=True` is needed for local SQL Server Express, which uses a self-signed certificate.
 
 ## Documentation
+- [Learning guide](docs/learning-guide.md): how Sahyog works, file by file, with viva questions
+- [Demo guide](docs/demo-guide.md): accounts, order and expected results for the evaluator demo (Lucknow)
 - [Requirements and roles](docs/requirements.md)
 - [Architecture](docs/architecture.md)
 - [Database](docs/database.md)

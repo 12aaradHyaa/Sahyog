@@ -72,7 +72,10 @@
           </div>
 
           <!-- The API only sends the phone and address when the viewer may see them. -->
-          @if (r.contactHidden) {
+          @if (r.contactHidden && auth.isLoggedIn()) {
+            <!-- Logged in, but the account cannot take part yet (e.g. organisation waiting for verification) -->
+            <p class="text-secondary small mb-0"><i class="bi bi-lock"></i> {{ 'details.contactAfterVerification' | t }}</p>
+          } @else if (r.contactHidden) {
             <p class="text-secondary small mb-2"><i class="bi bi-lock"></i> {{ 'details.loginForContact' | t }}</p>
             <a routerLink="/login" [queryParams]="loginLink()" class="btn btn-outline-primary w-100">{{ 'nav.login' | t }}</a>
           } @else {
@@ -115,7 +118,7 @@
             <h2 class="h5 fw-bold">{{ 'details.askTitle' | t }}</h2>
             <p class="text-secondary">{{ 'details.loginToAsk' | t }}</p>
             <a routerLink="/login" [queryParams]="loginLink()" class="btn btn-primary w-100 mb-2">{{ 'nav.login' | t }}</a>
-            <a routerLink="/register" class="btn btn-outline-primary w-100">{{ 'nav.register' | t }}</a>
+            <a routerLink="/register" [queryParams]="loginLink()" class="btn btn-outline-primary w-100">{{ 'nav.register' | t }}</a>
           } @else if (!auth.user()!.canParticipate) {
             <app-account-notice />
           } @else if (!r.isActive || r.quantityAvailable === 0) {

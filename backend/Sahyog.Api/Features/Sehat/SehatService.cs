@@ -18,6 +18,9 @@ public class SehatService(AppDbContext db, CurrentUser currentUser, TimeProvider
     /// <summary>The article everyone sees, or null if nothing has been published yet. Drafts are never returned.</summary>
     public async Task<SehatArticleDto?> GetFeaturedAsync(CancellationToken ct)
     {
+        // AsNoTracking: we only read and return this row, so EF Core does not need to watch it for
+        // changes. Slightly faster, and it cannot be saved by accident. Methods that change an
+        // article (UpdateAsync, PublishAsync) load it WITH tracking so SaveChanges sees the change.
         var article = await db.SehatArticles.AsNoTracking().FirstOrDefaultAsync(a => a.IsFeatured, ct);
         return article is null ? null : ToDto(article);
     }

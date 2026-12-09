@@ -29,6 +29,7 @@ public class AdminService(
             u => u.AccountType == AccountType.Organisation && u.OrganisationStatus == OrganisationStatus.Pending, ct);
         var requestsNeedingReview = await db.Requests.CountAsync(
             r => r.Status == RequestStatus.Disputed || r.Status == RequestStatus.Unconfirmed, ct);
+        // "Open" here = RequestStatusExtensions.IsOpen() (written out so EF Core can translate it to SQL)
         var openRequests = await db.Requests.CountAsync(
             r => r.Status == RequestStatus.Pending || r.Status == RequestStatus.Approved || r.Status == RequestStatus.HandedOver, ct);
         var activeListings = await db.Resources.CountAsync(r => r.IsActive, ct);
@@ -148,6 +149,11 @@ public class AdminService(
 
     // ---- helpers ----
 
+    /// <summary>
+    /// Shared steps for verify / reject / block / unblock: load the account, apply the change,
+    /// save, and write a log line. "change" is a small function (lambda) given by the caller, for
+    /// example "u => { u.IsBlocked = true; ... }". If it throws (e.g. a missing reason), nothing is saved.
+    /// </summary>
     private async Task UpdateUserAsync(string userId, Action<AppUser> change, string what, CancellationToken ct)
     {
         await currentUser.GetAsync(ct);

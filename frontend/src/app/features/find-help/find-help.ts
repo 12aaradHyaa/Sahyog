@@ -1,12 +1,14 @@
 import { AsyncPipe } from '@angular/common';
-import { Component, OnInit, computed, inject, signal } from '@angular/core';
+import { Component, DestroyRef, OnInit, computed, inject, signal } from '@angular/core';
+import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { FormBuilder, ReactiveFormsModule, Validators } from '@angular/forms';
-import { AuthService } from '../../core/auth.service';
+import { combineLatest, of, take } from 'rxjs';
 import { errorMessage } from '../../core/errors';
 import { Resource, ResourceSearch } from '../../core/models';
 import { ReferenceDataService } from '../../core/reference-data.service';
 import { ResourceService } from '../../core/resource.service';
 import { TranslatePipe } from '../../i18n/translation.service';
+import { PIN_CODE_PATTERN } from '../../shared/address-fields';
 import { LocationFields } from '../../shared/location-fields';
 import { ResourceCard } from '../../shared/resource-card';
 import { FindHelpFilters } from './find-help-filters';
@@ -14,9 +16,12 @@ import { FindHelpFilters } from './find-help-filters';
 const PAGE_SIZE = 12;
 
 /**
- * Find Help: search listings by words, category, state/district and PIN code.
- * All filtering happens in the API (GET /api/resources); this page only collects the
- * filters and shows the results page by page.
+ * Find Help: search listings by words, category, and a place.
+ * A place is chosen in ONE of two ways: an exact PIN code, or a state/district.
+ * Filling in one clears the other, so they are never mixed. With no place, every location
+ * is shown (the user's own profile location is never used as a filter).
+ * All filtering happens in the API (GET /api/resources), on each listing's own location;
+ * this page only collects the filters and shows the results page by page.
  */
 @Component({
   selector: 'app-find-help',
@@ -39,15 +44,16 @@ const PAGE_SIZE = 12;
 export class FindHelp implements OnInit {
   private resources = inject(ResourceService);
   private savedFilters = inject(FindHelpFilters);
-  protected auth = inject(AuthService);
-  protected categories$ = inject(ReferenceDataService).categories$;
+  private referenceData = inject(ReferenceDataService);
+  private destroyRef = inject(DestroyRef);
+  protected categories$ = this.referenceData.categories$;
 
   protected readonly form = inject(FormBuilder).group({
     search: [''],
     categoryId: [null as number | null],
     stateId: [null as number | null],
     districtId: [null as number | null],
-    pinCode: ['', Validators.pattern(/^[0-9]{6}$/)],
+    pinCode: ['', Validators.pattern(PIN_CODE_PATTERN)],
   });
 
   protected readonly results = signal<Resource[]>([]);
@@ -66,23 +72,57 @@ export class FindHelp implements OnInit {
     return (f.stateId ? 1 : 0) + (f.districtId ? 1 : 0) + (f.pinCode ? 1 : 0);
   });
 
-  /** True while the search is limited to the member's own district (the default). */
-  protected readonly isMyDistrict = computed(() => {
-    const user = this.auth.user();
-    return user !== null && this.applied().districtId === user.districtId;
-  });
+  /** Name of the state/district in use, e.g. "Lucknow, Uttar Pradesh" (empty when none). */
+  protected readonly areaName = signal('');
 
   ngOnInit(): void {
     const filters = this.savedFilters.get();
     // emitEvent: false so the district is not cleared by the state dropdown logic.
     this.form.patchValue(filters, { emitEvent: false });
+    this.keepOneLocationMethod();
     this.runSearch(filters);
+  }
+
+  /**
+   * PIN search and state/district search are two separate ways to choose a place.
+   * Typing a PIN clears the state and district; choosing a state or district clears the PIN.
+   * (Changing the state also clears the district: that is done by LocationFields.)
+   */
+  private keepOneLocationMethod(): void {
+    const { pinCode, stateId, districtId } = this.form.controls;
+    pinCode.valueChanges.pipe(takeUntilDestroyed(this.destroyRef)).subscribe((pin) => {
+      if (pin && (stateId.value || districtId.value)) {
+        this.form.patchValue({ stateId: null, districtId: null });
+      }
+    });
+    for (const control of [stateId, districtId]) {
+      control.valueChanges.pipe(takeUntilDestroyed(this.destroyRef)).subscribe((id) => {
+        if (id && pinCode.value) {
+          pinCode.setValue('');
+        }
+      });
+    }
+  }
+
+  /** "Search PIN" button (or Enter in the PIN box): a PIN is required here. */
+  searchByPin(): void {
+    const pin = this.form.controls.pinCode;
+    pin.setValue((pin.value ?? '').trim(), { emitEvent: false });
+    if (!pin.value) {
+      pin.setErrors({ required: true });
+    }
+    if (pin.invalid) {
+      pin.markAsTouched();
+      return;
+    }
+    this.search();
   }
 
   /** "Search" button: read the form and start again from page 1. */
   search(): void {
     if (this.form.invalid) {
       this.form.markAllAsTouched();
+      this.showFilters.set(true); // the only field that can be invalid is the PIN, inside the panel
       return;
     }
     const v = this.form.getRawValue();
@@ -104,9 +144,9 @@ export class FindHelp implements OnInit {
     this.search();
   }
 
-  /** Used by the "no results" message: drop the location filters and search everywhere. */
-  searchEverywhere(): void {
-    this.form.patchValue({ stateId: null, districtId: null, pinCode: '' }, { emitEvent: false });
+  /** "Browse all locations": drop the PIN, state and district, keep the words and category. */
+  browseAllLocations(): void {
+    this.form.patchValue({ stateId: null, districtId: null, pinCode: '' });
     this.search();
   }
 
@@ -121,8 +161,26 @@ export class FindHelp implements OnInit {
 
   private runSearch(filters: ResourceSearch): void {
     this.applied.set(filters);
+    this.showAreaName(filters);
     this.page = 1;
     this.load(false);
+  }
+
+  /** Looks up the names of the chosen state and district (both lists are cached after the first time). */
+  private showAreaName(filters: ResourceSearch): void {
+    this.areaName.set('');
+    const stateId = filters.stateId;
+    if (!stateId) {
+      return;
+    }
+    const districts$ = filters.districtId ? this.referenceData.districts(stateId) : of([]);
+    combineLatest([this.referenceData.states$, districts$])
+      .pipe(take(1))
+      .subscribe(([states, districts]) => {
+        const state = states.find((s) => s.id === stateId)?.name ?? '';
+        const district = districts.find((d) => d.id === filters.districtId)?.name;
+        this.areaName.set(district ? `${district}, ${state}` : state);
+      });
   }
 
   /** Asks the API for one page. "append" adds it below the results already shown (Show more). */

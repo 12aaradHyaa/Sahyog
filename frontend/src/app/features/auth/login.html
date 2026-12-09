@@ -35,7 +35,7 @@
 
       <p class="text-center mt-4 mb-2">
         {{ 'login.noAccount' | t }}
-        <a routerLink="/register" class="fw-semibold">{{ 'login.registerLink' | t }}</a>
+        <a routerLink="/register" [queryParams]="{ returnUrl: returnUrl() }" class="fw-semibold">{{ 'login.registerLink' | t }}</a>
       </p>
       <p class="small text-secondary text-center mb-0">{{ 'login.forgot' | t }}</p>
     </div>

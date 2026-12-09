@@ -81,6 +81,10 @@ public class ResourceRequest
         ChangeStatus(RequestStatus.Approved, providerId, null, now);
     }
 
+    /// <summary>
+    /// Giver says no. The reason is optional (unlike cancelling an approved request): nothing was
+    /// promised yet, and no quantity was reserved, so there is nothing to undo.
+    /// </summary>
     public void Reject(string providerId, string? reason, DateTime now)
     {
         EnsureStatus("reject", RequestStatus.Pending);

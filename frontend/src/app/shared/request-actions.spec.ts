@@ -6,7 +6,7 @@ import { RequestActions } from './request-actions';
 
 /** A request as the API would send it, with the given allowed actions. */
 function request(allowedActions: RequestAction[]): ResourceRequest {
-  const person = { displayName: 'Asha', isOrganisation: false, isVerified: false, districtName: 'Pune', area: 'Aundh', phone: null, addressLine: null };
+  const person = { displayName: 'Asha', isOrganisation: false, isVerified: false, districtName: 'Lucknow', area: 'Gomti Nagar', phone: null, addressLine: null };
   return {
     id: 7, status: 'Pending', quantity: 2, message: null, createdAt: '', updatedAt: '', handedOverAt: null,
     resource: { id: 1, title: 'Rice', unit: 'bags', categoryName: 'Food', categoryIcon: 'basket', isActive: true },

@@ -5,6 +5,7 @@ import { AuthService } from '../../core/auth.service';
 import { errorMessage } from '../../core/errors';
 import { TranslatePipe } from '../../i18n/translation.service';
 import { FieldError } from '../../shared/field-error';
+import { safeReturnUrl } from './return-url';
 
 /** Log in with mobile number and password. */
 @Component({
@@ -37,18 +38,12 @@ export class Login {
 
     const { phone, password } = this.form.getRawValue();
     this.auth.login(phone, password).subscribe({
-      next: () => this.router.navigateByUrl(this.safeReturnUrl()),
+      next: () => this.router.navigateByUrl(safeReturnUrl(this.returnUrl())),
       error: (err) => {
         // The API decides the message (wrong password, account locked for 5 minutes, ...).
         this.error.set(errorMessage(err));
         this.working.set(false);
       },
     });
-  }
-
-  /** Only go back to a page inside this app (never to another website). */
-  private safeReturnUrl(): string {
-    const url = this.returnUrl();
-    return url && url.startsWith('/') && !url.startsWith('//') ? url : '/';
   }
 }

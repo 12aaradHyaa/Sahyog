@@ -46,7 +46,13 @@ public class Resource
     public DateTime CreatedAt { get; set; }
     public DateTime UpdatedAt { get; set; }
 
-    /// <summary>SQL Server rowversion: stops two approvals from reserving the same quantity at once.</summary>
+    /// <summary>
+    /// SQL Server rowversion: the database changes this value automatically every time the row is
+    /// saved. EF Core adds "WHERE RowVersion = (value we loaded)" to each UPDATE; if someone saved the
+    /// row in between, no row matches and EF Core throws DbUpdateConcurrencyException (shown as 409).
+    /// This stops two approvals from reserving the same quantity at once, and an old edit form from
+    /// overwriting a newer quantity. It protects the Resources row only, not the Requests rows.
+    /// </summary>
     public byte[] RowVersion { get; set; } = [];
 
     public void Reserve(int quantity)

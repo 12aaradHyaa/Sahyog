@@ -10,8 +10,8 @@ function adminUser(id: string, changes: Partial<AdminUser> = {}): AdminUser {
   return {
     id, fullName: 'Rekha Shah', displayName: 'Helping Hands NGO', phone: '+919876543210', email: 'help@example.org',
     accountType: 'Organisation', organisationName: 'Helping Hands NGO', organisationStatus: 'Pending',
-    organisationReviewNote: null, stateName: 'Maharashtra', districtName: 'Pune', area: 'Kothrud', pinCode: '411038',
-    addressLine: '12 MG Road', isAdmin: false, isBlocked: false, blockedReason: null, createdAt: '2026-12-01T10:00:00Z',
+    organisationReviewNote: null, stateName: 'Uttar Pradesh', districtName: 'Lucknow', area: 'Gomti Nagar', pinCode: '226010',
+    addressLine: '12 Vibhuti Khand', isAdmin: false, isBlocked: false, blockedReason: null, createdAt: '2026-12-01T10:00:00Z',
     ...changes,
   };
 }
@@ -62,8 +62,8 @@ describe('AdminOrganisations', () => {
     expect(text).toContain('Rekha Shah');
     expect(text).toContain('+91 98765 43210');
     expect(text).toContain('help@example.org');
-    expect(text).toContain('12 MG Road');
-    expect(text).toContain('Pune');
+    expect(text).toContain('12 Vibhuti Khand');
+    expect(text).toContain('Lucknow');
   });
 
   it('shows a message when no organisation is waiting', async () => {

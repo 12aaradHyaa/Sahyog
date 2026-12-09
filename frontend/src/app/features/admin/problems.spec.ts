@@ -8,7 +8,7 @@ import { AdminProblems } from './problems';
 /** A request with a reported problem, as the admin API sends it. */
 function disputed(allowedActions: RequestAction[] = ['admin-resolve'], withHistory = false): ResourceRequest {
   const person = (displayName: string, phone: string) => ({
-    displayName, isOrganisation: false, isVerified: false, districtName: 'Pune', area: 'Aundh', phone, addressLine: null,
+    displayName, isOrganisation: false, isVerified: false, districtName: 'Lucknow', area: 'Gomti Nagar', phone, addressLine: null,
   });
   return {
     id: 9, status: 'Disputed', quantity: 2, message: null, createdAt: '2026-12-08T13:00:00Z',

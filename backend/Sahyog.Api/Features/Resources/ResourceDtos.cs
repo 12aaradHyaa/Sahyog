@@ -50,8 +50,12 @@ public class SaveResourceRequest
     public string? Version { get; set; }
 }
 
-/// <summary>Find Help filters. All optional.</summary>
-public class ResourceSearchQuery
+/// <summary>
+/// Find Help filters. All optional. A place is chosen EITHER by PIN code OR by state/district:
+/// sending both is refused, so a PIN is never quietly mixed with an unrelated state or district.
+/// All location filters use the listing's own location, never the giver's profile.
+/// </summary>
+public class ResourceSearchQuery : IValidatableObject
 {
     [StringLength(100)]
     public string? Search { get; set; }
@@ -59,11 +63,17 @@ public class ResourceSearchQuery
     public int? StateId { get; set; }
     public int? DistrictId { get; set; }
 
-    [RegularExpression(@"^[0-9]{6}$", ErrorMessage = ValidationPatterns.PinCodeMessage)]
+    [RegularExpression(ValidationPatterns.PinCode, ErrorMessage = ValidationPatterns.PinCodeMessage)]
     public string? PinCode { get; set; }
 
     public int Page { get; set; } = 1;
     public int PageSize { get; set; } = 20;
+
+    public IEnumerable<ValidationResult> Validate(ValidationContext validationContext)
+    {
+        if (!string.IsNullOrWhiteSpace(PinCode) && (StateId > 0 || DistrictId > 0))
+            yield return new ValidationResult("Search by PIN code or by state and district, not both.", [nameof(PinCode)]);
+    }
 }
 
 public record ProviderDto(

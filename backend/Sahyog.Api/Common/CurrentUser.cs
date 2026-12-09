@@ -21,6 +21,10 @@ public class CurrentUser(IHttpContextAccessor http, AppDbContext db)
 
     public bool IsAuthenticated => Id is not null;
 
+    // Read from the role claim inside the token, not from the database (unlike "blocked").
+    // NEEDS REVIEW: if an admin's role is ever removed, their existing token still says "Admin"
+    // until it expires (up to 7 days). Today no screen or endpoint removes roles, so this cannot
+    // happen yet. See "Known security points" in docs/architecture.md for possible fixes.
     public bool IsAdmin => Principal?.IsInRole(Roles.Admin) == true;
 
     /// <summary>The logged-in user, or null if not logged in (or the account no longer exists).</summary>

@@ -15,6 +15,9 @@ public class RequestService(AppDbContext db, CurrentUser currentUser, TimeProvid
     /// <summary>Stops one member from flooding givers with requests.</summary>
     public const int MaxPendingRequestsPerMember = 5;
 
+    // The "In progress" tab (filter=Open) of My Requests and incoming requests: everything not finished yet.
+    // Wider than RequestStatusExtensions.IsOpen() (the one-request-per-listing rule): Disputed and
+    // Unconfirmed are included because they still wait for an admin decision.
     private static readonly RequestStatus[] OpenStatuses =
         [RequestStatus.Pending, RequestStatus.Approved, RequestStatus.HandedOver, RequestStatus.Disputed, RequestStatus.Unconfirmed];
 
@@ -32,7 +35,8 @@ public class RequestService(AppDbContext db, CurrentUser currentUser, TimeProvid
         if (resource is null || !resource.Owner.CanParticipate)
             throw new NotFoundException("This item could not be found.");
 
-        // One open request per member per listing (the database has a unique index for this too)
+        // One open request per member per listing (the database has a unique index for this too).
+        // The statuses are written out because EF Core cannot translate IsOpen() into SQL (see Enums.cs).
         var alreadyOpen = await db.Requests.AnyAsync(r => r.ResourceId == resource.Id && r.RequesterId == me.Id &&
             (r.Status == RequestStatus.Pending || r.Status == RequestStatus.Approved || r.Status == RequestStatus.HandedOver), ct);
         if (alreadyOpen)
@@ -96,6 +100,10 @@ public class RequestService(AppDbContext db, CurrentUser currentUser, TimeProvid
     }
 
     // ---------- Provider actions ----------
+    // How these one-line methods work: "(r, me) => r.Approve(me, Now)" is a lambda, a small unnamed
+    // function. It is handed to ActAsProviderAsync, which loads the request, checks the caller is the
+    // giver and only then calls the lambda with the loaded request (r) and the caller's id (me).
+    // So each action only says WHAT to do; the shared helper does the loading, checking and saving.
 
     public Task<RequestDto> ApproveAsync(int id, CancellationToken ct) =>
         ActAsProviderAsync(id, (r, me) => r.Approve(me, Now), ct);
@@ -135,6 +143,9 @@ public class RequestService(AppDbContext db, CurrentUser currentUser, TimeProvid
 
     // ---------- helpers ----------
 
+    // Action<ResourceRequest, string> is the C# type for "a function that takes a request and a
+    // user id and returns nothing". These two helpers wrap the given action with a "who may do this"
+    // check (403 if it is the wrong person) and then pass it on to ActAsync.
     private Task<RequestDto> ActAsProviderAsync(int id, Action<ResourceRequest, string> action, CancellationToken ct) =>
         ActAsync(id, (r, me) =>
         {
@@ -164,12 +175,24 @@ public class RequestService(AppDbContext db, CurrentUser currentUser, TimeProvid
                       ?? throw new NotFoundException("This request could not be found.");
         EnsureCanView(request, me.Id);
         action(request, me.Id);
+        // One SaveChanges = one database transaction: the request, the listing's quantity and the
+        // new history row are saved together or not at all.
         // If two people change the same listing's quantity at once, SQL Server's rowversion check
         // makes one of them fail with a clear "please try again" message (see ApiExceptionHandler).
+        // Limitation: the Requests table has no rowversion. Two actions on the same request that do
+        // not touch the quantity (for example "given" and "cancel" pressed at the same moment) are
+        // both saved, and the last one wins. See "Concurrency" in docs/architecture.md.
         await db.SaveChangesAsync(ct);
         return await GetAsync(id, ct);
     }
 
+    /// <summary>
+    /// Only the requester, the giver and admins may see a request. Everyone else gets 404
+    /// "not found" rather than 403 "forbidden" on purpose: a 403 would confirm that request
+    /// number 7 exists, so someone could learn about other members' requests by trying numbers.
+    /// (Inside a request we do use 403, e.g. the requester pressing "approve": they may see it,
+    /// just not do that.)
+    /// </summary>
     private void EnsureCanView(ResourceRequest r, string viewerId)
     {
         if (r.RequesterId != viewerId && r.Resource.OwnerId != viewerId && !currentUser.IsAdmin)

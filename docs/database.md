@@ -28,14 +28,16 @@ Resources   *--1 AspNetUsers (owner), Categories, States, Districts
 Requests    *--1 Resources, AspNetUsers (requester)
 RequestStatusHistory *--1 Requests (deleted with its request), AspNetUsers (who changed it)
 ```
-Deletes are `NO ACTION` except history, so records are never silently removed.
+Deletes are `Restrict` in EF Core (`NO ACTION` in SQL Server) except history, which is deleted with its request (`Cascade`), so records are never silently removed. The app never deletes listings, requests or accounts: listings are closed, accounts blocked.
 
 ## Important constraints and indexes
 - `UX_Requests_OneOpenPerMemberPerListing`: unique on (`ResourceId`, `RequesterId`) **where** `Status IN ('Pending','Approved','HandedOver')`. One open request per member per listing.
 - `Resources.RowVersion`: SQL Server `rowversion`. If two approvals change the same listing at the same moment, the second save fails and the user is asked to try again (no double-booking).
 - Check constraints: `QuantityAvailable >= 0`, `Quantity > 0`.
 - Unique phone number (`IX_AspNetUsers_PhoneNumber`), unique user name.
-- Search indexes on (`IsActive`, `DistrictId`, `CreatedAt`) and (`IsActive`, `StateId`, `CreatedAt`).
+- Search indexes on (`IsActive`, `DistrictId`, `CreatedAt`) and (`IsActive`, `StateId`, `CreatedAt`). PIN search compares `Resources.PinCode` exactly (no index needed at Version 1 sizes).
+- Other indexes: `AspNetUsers.OrganisationStatus` (admin's waiting list), `Requests` (`RequesterId`, `Status`) for My Requests, `Requests` (`Status`, `UpdatedAt`) for the housekeeping job, `RequestStatusHistory.RequestId`.
+- Identity's email index is **not** unique (only phone and user name are); email uniqueness is checked in code.
 - `UX_SehatArticles_OneFeatured`: unique on `IsFeatured` **where** `IsFeatured = 1`. At most one featured Sahyog Sehat article. Publishing therefore saves in two steps inside one transaction: first the old article stops being featured, then the new one becomes featured.
 
 ## Seed data (inserted on startup only if missing; never updated or deleted)
@@ -59,6 +61,9 @@ dotnet tool run dotnet-ef migrations script --idempotent --project backend/Sahyo
 dotnet tool run dotnet-ef database update --project backend/Sahyog.Api
 ```
 In Docker/production the API applies migrations itself on startup (`Database__ApplyMigrationsOnStartup=true`) because that database starts empty.
+
+### Local data (not created by migrations)
+The local `Sahyog` database also holds test accounts named "Test ...", their listings and requests from browser checks, two Sahyog Sehat articles, and 7 Lucknow demo listings (#8-#14) inserted on 2026-12-09 with the user's approval after a copy-only backup. See `demo-guide.md`. None of this is in git; a new database only gets the seed data above.
 
 ### Test database
 Integration tests use **`Sahyog_Tests`**, which is deleted and recreated at the start of each test run. The test code refuses to reset any database whose name does not end in `_Tests`.

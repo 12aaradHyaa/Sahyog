@@ -24,10 +24,16 @@ var config = builder.Configuration;
 // ---------- Database ----------
 var connectionString = config.GetConnectionString("Sahyog")
     ?? throw new InvalidOperationException("Connection string 'ConnectionStrings:Sahyog' is missing.");
+// AddDbContext registers AppDbContext as "scoped": one instance per HTTP request.
+// EnableRetryOnFailure retries short network/database hiccups automatically. Because of it,
+// a hand-written transaction must run inside an "execution strategy" (see SehatService.PublishAsync).
 builder.Services.AddDbContext<AppDbContext>(o =>
     o.UseSqlServer(connectionString, sql => sql.EnableRetryOnFailure(maxRetryCount: 5)));
 
 // ---------- Identity (accounts + password hashing) ----------
+// AddIdentityCore (not AddIdentity): we want Identity's user store, password hashing, lockout
+// and roles, but not its cookie login. Login is done with JWT tokens instead (below), which
+// suits a separate Angular app calling a JSON API.
 builder.Services
     .AddIdentityCore<AppUser>(o =>
     {
@@ -47,6 +53,9 @@ builder.Services
     .AddSignInManager();
 
 // ---------- JWT authentication ----------
+// Every call with "Authorization: Bearer <token>" has its token checked here: signature (made with
+// our secret key), issuer, audience and expiry. If all pass, the user id and roles inside the token
+// become HttpContext.User. Nothing is looked up in the database at this step; CurrentUser does that.
 builder.Services.Configure<JwtOptions>(config.GetSection(JwtOptions.Section));
 var jwt = config.GetSection(JwtOptions.Section).Get<JwtOptions>() ?? new JwtOptions();
 if (jwt.Key.Length < 32)
@@ -81,6 +90,8 @@ builder.Services.AddProblemDetails();
 builder.Services.AddExceptionHandler<ApiExceptionHandler>();
 builder.Services.AddOutputCache();
 builder.Services.AddHttpContextAccessor();
+// Services ask for a TimeProvider instead of calling DateTime.UtcNow directly. The real app gets the
+// system clock; tests can control time, which matters for the 14-day expiry and 7-day confirmation rules.
 builder.Services.AddSingleton(TimeProvider.System);
 
 builder.Services.AddRateLimiter(o =>
@@ -96,13 +107,18 @@ builder.Services.AddRateLimiter(o =>
         }));
 });
 
-// In development the Angular dev server (localhost:4200) calls the API directly.
-// In production both are served from one address through the web container, so CORS is not needed.
+// In development the Angular dev server forwards /api calls (proxy.conf.json); localhost:4200 is
+// also allowed here in case the browser calls the API directly.
+// Planned for Docker: the web container serves the app and forwards /api, so CORS will not be needed.
 var corsOrigins = config.GetSection("Cors:AllowedOrigins").Get<string[]>() ?? [];
 builder.Services.AddCors(o => o.AddDefaultPolicy(p =>
     p.WithOrigins(corsOrigins).AllowAnyHeader().AllowAnyMethod()));
 
-// Behind the Docker reverse proxy: trust X-Forwarded-For / -Proto so client IPs (rate limiting) are right.
+// For the planned Docker reverse proxy (not built yet): trust X-Forwarded-For / -Proto so the real
+// client IP is used for rate limiting.
+// NEEDS REVIEW: clearing KnownIPNetworks/KnownProxies trusts these headers from ANY caller. If the
+// API is reachable directly (not only through the proxy), a caller can fake their IP and get around
+// the login rate limit. Fix when the proxy exists: list only the proxy's network. See docs/architecture.md.
 builder.Services.Configure<ForwardedHeadersOptions>(o =>
 {
     o.ForwardedHeaders = ForwardedHeaders.XForwardedFor | ForwardedHeaders.XForwardedProto;
@@ -111,6 +127,8 @@ builder.Services.Configure<ForwardedHeadersOptions>(o =>
 });
 
 // ---------- Application services ----------
+// "Scoped" = one instance per HTTP request. Our services use AppDbContext (also scoped), so they
+// must be scoped too. The background worker is a singleton, so it creates its own scope each run.
 builder.Services.Configure<SeedOptions>(config.GetSection(SeedOptions.Section));
 builder.Services.AddScoped<DataSeeder>();
 builder.Services.AddScoped<JwtTokenService>();
@@ -139,6 +157,9 @@ await using (var scope = app.Services.CreateAsyncScope())
 }
 
 // ---------- HTTP pipeline ----------
+// Middleware runs in this order for every request. Order matters: errors are caught first,
+// the rate limiter runs before login checks, and authentication (who are you?) must come
+// before authorization (are you allowed?).
 app.UseForwardedHeaders();
 app.UseExceptionHandler();
 app.UseStatusCodePages();
@@ -157,10 +178,14 @@ app.UseOutputCache();
 
 app.MapControllers();
 
-// Simple liveness check used by Docker and to confirm the API can reach the database.
+// Simple liveness check: confirms the API is running and can reach the database
+// (meant for Docker health checks once docker-compose exists).
 app.MapGet("/api/ping", async (AppDbContext db, CancellationToken ct) =>
     Results.Ok(new { status = "ok", database = await db.Database.CanConnectAsync(ct) ? "ok" : "unreachable" }));
 
 app.Run();
 
+// The code above has no visible class (top-level statements), but the compiler creates one named
+// Program. Declaring it here makes it public, so the integration tests can start the whole API
+// in memory with WebApplicationFactory<Program> (see Sahyog.Api.Tests/Integration/SahyogApiFactory.cs).
 public partial class Program;

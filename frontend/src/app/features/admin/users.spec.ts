@@ -12,7 +12,7 @@ function adminUser(id: string, changes: Partial<AdminUser> = {}): AdminUser {
   return {
     id, fullName: 'Asha Devi', displayName: 'Asha Devi', phone: '+919204002142', email: null,
     accountType: 'Individual', organisationName: null, organisationStatus: 'NotApplicable',
-    organisationReviewNote: null, stateName: 'Maharashtra', districtName: 'Pune', area: 'Kothrud', pinCode: '411038',
+    organisationReviewNote: null, stateName: 'Uttar Pradesh', districtName: 'Lucknow', area: 'Gomti Nagar', pinCode: '226010',
     addressLine: null, isAdmin: false, isBlocked: false, blockedReason: null, createdAt: '2026-12-01T10:00:00Z',
     ...changes,
   };

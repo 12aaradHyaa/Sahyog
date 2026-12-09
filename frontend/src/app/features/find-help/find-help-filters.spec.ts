@@ -18,21 +18,21 @@ describe('FindHelpFilters', () => {
     expect(filters.districtId).toBeNull();
   });
 
-  it("starts with the logged-in member's own state and district", () => {
-    user.set({ id: 'u1', stateId: 21, districtId: 417 });
+  it("does not start with the logged-in member's own state and district", () => {
+    user.set({ id: 'u1', stateId: 34, districtId: 715 });
     const filters = TestBed.inject(FindHelpFilters).get();
-    expect(filters.stateId).toBe(21);
-    expect(filters.districtId).toBe(417);
+    expect(filters.stateId).toBeNull();
+    expect(filters.districtId).toBeNull();
   });
 
   it('remembers the last search, but starts again for a different member', () => {
-    user.set({ id: 'u1', stateId: 21, districtId: 417 });
+    user.set({ id: 'u1', stateId: 34, districtId: 715 });
     const service = TestBed.inject(FindHelpFilters);
     service.save({ search: 'rice', categoryId: 1, stateId: null, districtId: null, pinCode: '' });
     expect(service.get().search).toBe('rice');
 
-    user.set({ id: 'u2', stateId: 5, districtId: 50 });
+    user.set({ id: 'u2', stateId: 34, districtId: 715 });
     expect(service.get().search).toBe('');
-    expect(service.get().districtId).toBe(50);
+    expect(service.get().districtId).toBeNull();
   });
 });

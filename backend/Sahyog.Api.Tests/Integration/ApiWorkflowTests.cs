@@ -193,6 +193,34 @@ public class ApiWorkflowTests(SahyogApiFactory factory)
     }
 
     [Fact]
+    public async Task Rejecting_a_request_does_not_change_the_quantity()
+    {
+        var (giver, _) = await users.RegisterAsync();
+        var (approvedAsker, _) = await users.RegisterAsync();
+        var (rejectedAsker, _) = await users.RegisterAsync();
+        var listing = await users.CreateListingAsync(giver, quantity: 10);
+
+        // One approved request reserves 4, so 6 are left
+        var approved = await AskAsync(approvedAsker, listing.Id, 4);
+        await (await giver.PostJsonAsync($"/api/requests/{approved.Id}/approve")).ReadAsync<RequestDto>();
+
+        // Rejecting a pending request keeps the 6: nothing was reserved for it
+        var pending = await AskAsync(rejectedAsker, listing.Id, 2);
+        var rejected = await (await giver.PostJsonAsync($"/api/requests/{pending.Id}/reject", new RequestNote { Note = "Already promised to a neighbour" }))
+            .ReadAsync<RequestDto>();
+
+        Assert.Equal(RequestStatus.Rejected, rejected.Status);
+        Assert.Empty(rejected.AllowedActions);
+        Assert.Null(rejected.Requester.Phone); // never approved, so the giver never sees the phone
+        Assert.Equal("Already promised to a neighbour", rejected.History!.Last().Note);
+        var listingNow = await giver.GetFromJsonAsync<ResourceDto>($"/api/resources/{listing.Id}", SahyogApiFactory.Json);
+        Assert.Equal(6, listingNow!.QuantityAvailable);
+
+        // A rejected request cannot be approved afterwards
+        Assert.Equal(HttpStatusCode.Conflict, (await giver.PostJsonAsync($"/api/requests/{pending.Id}/approve")).StatusCode);
+    }
+
+    [Fact]
     public async Task Cancel_after_approval_restores_quantity()
     {
         var (giver, _) = await users.RegisterAsync();
@@ -294,6 +322,9 @@ public class ApiWorkflowTests(SahyogApiFactory factory)
         var resolved = await (await admin.PostJsonAsync($"/api/admin/requests/{request.Id}/resolve",
             new { itemWasReceived = false, note = "Giver could not confirm" })).ReadAsync<RequestDto>();
         Assert.Equal(RequestStatus.ClosedNotReceived, resolved.Status);
+        // Handed-over items count as given, so the closed case does not return the quantity
+        var listingNow = await giver.GetFromJsonAsync<ResourceDto>($"/api/resources/{listing.Id}", SahyogApiFactory.Json);
+        Assert.Equal(listing.QuantityAvailable - 1, listingNow!.QuantityAvailable);
         Assert.Equal("Sahyog team", (await asker.GetFromJsonAsync<RequestDto>($"/api/requests/{request.Id}", SahyogApiFactory.Json))!
             .History!.Last().ChangedBy);
     }
@@ -389,7 +420,7 @@ public class ApiWorkflowTests(SahyogApiFactory factory)
         var view = await member.GetFromJsonAsync<ResourceDto>($"/api/resources/{listing.Id}", SahyogApiFactory.Json);
         Assert.True(view!.Provider.IsVerified);
         Assert.Equal("Helping Hands NGO", view.Provider.DisplayName);
-        Assert.Equal("12 MG Road", view.Provider.AddressLine);
+        Assert.Equal("12 Vibhuti Khand", view.Provider.AddressLine);
     }
 
     [Fact]
@@ -496,10 +527,37 @@ public class ApiWorkflowTests(SahyogApiFactory factory)
             new { itemWasReceived = true, note = "Giver showed a photo of the handover" })).ReadAsync<RequestDto>();
         Assert.Equal(RequestStatus.Completed, resolved.Status);
         Assert.DoesNotContain("admin-resolve", resolved.AllowedActions);
+        Assert.Equal("Giver showed a photo of the handover", resolved.History!.Last().Note);
 
         // Resolved cases leave the review list
         var review = await admin.GetFromJsonAsync<PagedResult<RequestDto>>("/api/admin/requests?needsReview=true&pageSize=100", SahyogApiFactory.Json);
         Assert.DoesNotContain(review!.Items, r => r.Id == request.Id);
+    }
+
+    [Fact]
+    public async Task Only_admins_resolve_and_only_requests_that_need_review()
+    {
+        var (giver, _) = await users.RegisterAsync();
+        var (asker, _) = await users.RegisterAsync();
+        var admin = await users.AdminAsync();
+        var listing = await users.CreateListingAsync(giver);
+        var request = await AskAsync(asker, listing.Id, 1);
+        await (await giver.PostJsonAsync($"/api/requests/{request.Id}/approve")).ReadAsync<RequestDto>();
+        await (await giver.PostJsonAsync($"/api/requests/{request.Id}/handed-over")).ReadAsync<RequestDto>();
+        var decision = new { itemWasReceived = true, note = "Closing it myself" };
+
+        // Handed over but not disputed: the requester has not answered yet, so the admin may not decide (409)
+        Assert.Equal(HttpStatusCode.Conflict, (await admin.PostJsonAsync($"/api/admin/requests/{request.Id}/resolve", decision)).StatusCode);
+
+        await (await asker.PostJsonAsync($"/api/requests/{request.Id}/not-received", new RequestNote { Note = "Nobody came" })).ReadAsync<RequestDto>();
+
+        // Members, including both people in the request, are refused by the Admin role check (403)
+        Assert.Equal(HttpStatusCode.Forbidden, (await asker.PostJsonAsync($"/api/admin/requests/{request.Id}/resolve", decision)).StatusCode);
+        Assert.Equal(HttpStatusCode.Forbidden, (await giver.PostJsonAsync($"/api/admin/requests/{request.Id}/resolve", decision)).StatusCode);
+
+        // Nothing changed: still disputed and waiting for the admin
+        var after = await asker.GetFromJsonAsync<RequestDto>($"/api/requests/{request.Id}", SahyogApiFactory.Json);
+        Assert.Equal(RequestStatus.Disputed, after!.Status);
     }
 
     // ---------- Accounts ----------

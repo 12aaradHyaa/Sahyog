@@ -10,7 +10,9 @@ Problem-details JSON, for example:
 { "status": 409, "title": "You have already asked for this item. Please check My Requests." }
 ```
 Validation errors (400) also contain `errors: { "Phone": ["Please enter a valid 10-digit mobile number."] }`.
-`401` = not logged in, `403` = not allowed (or blocked / organisation not verified), `404` = not found, `409` = conflict (status changed, not enough quantity, duplicate), `429` = too many login attempts.
+`401` = not logged in (or the token is invalid or expired), `403` = not allowed (or blocked / organisation not verified), `404` = not found, `409` = conflict (status changed, not enough quantity, duplicate), `429` = too many login attempts.
+
+**Who may call what.** Endpoints marked "-" or "optional" work without a login (Find Help, listing details, reference data, Sahyog Sehat reading, register, login). Everything else needs a valid token (401 otherwise); admin endpoints also need the Admin role (403 otherwise). "participant" means logged in **and** allowed to take part: not blocked, and an organisation must be verified (403 otherwise).
 
 ## Endpoints
 
@@ -34,8 +36,8 @@ Validation errors (400) also contain `errors: { "Phone": ["Please enter a valid 
 ### Listings (Give Help / Find Help)
 | Method | Path | Auth | Notes |
 |---|---|---|---|
-| GET | `/api/resources?search=&categoryId=&stateId=&districtId=&pinCode=&page=&pageSize=` | optional | Find Help. Phone/address only when logged in. |
-| GET | `/api/resources/{id}` | optional | Details. Owner also gets `pendingRequestCount`; a member gets `myOpenRequestId`. Every listing has a `version` (changes on every save). |
+| GET | `/api/resources?search=&categoryId=&stateId=&districtId=&pinCode=&page=&pageSize=` | optional | Find Help. Only active listings with quantity left. Location uses the listing's own location: `pinCode` is an exact match; `stateId` and `districtId` both apply when given. A place is chosen by PIN **or** by state/district: `pinCode` with `stateId`/`districtId` is refused (400), as is an invalid PIN (6 digits, not starting with 0). No location = every place. `pageSize` at most 50. `provider.phone` / `provider.addressLine` are `null` and `contactHidden` is `true` unless the caller is a logged-in participant (or the owner, or an admin). |
+| GET | `/api/resources/{id}` | optional | Details, same contact rules as the search. Closed or hidden listings (or a blocked / unverified owner) give 404 to everyone except the owner and admins; a listing with 0 left can still be opened. Owner also gets `pendingRequestCount`; a member gets `myOpenRequestId`. Every listing has a `version` (changes on every save). |
 | GET | `/api/resources/mine` | yes | My listings |
 | POST | `/api/resources` | participant | Body: categoryId, title, description?, quantity, unit, stateId, districtId, area, pinCode, addressLine? |
 | PUT | `/api/resources/{id}` | owner | Same body, plus `version` (from the listing you are editing). If the listing changed since (e.g. a request was approved), answers **409** and nothing is saved. `quantity` is the amount available now (approved quantities are already taken out). |
@@ -45,10 +47,10 @@ Validation errors (400) also contain `errors: { "Phone": ["Please enter a valid 
 ### Requests
 | Method | Path | Who | Notes |
 |---|---|---|---|
-| POST | `/api/requests` | participant | Body: resourceId, quantity, message? |
+| POST | `/api/requests` | participant | Body: resourceId, quantity, message?. 201 with the new request. Visitors get 401, non-participants 403; also 409 for a second open request on the same item, 400 for too much quantity, own item or a 6th pending request. |
 | GET | `/api/requests/mine?filter=Open\|Closed\|All` | requester | My Requests |
 | GET | `/api/requests/incoming?filter=&resourceId=` | giver | Requests for my listings |
-| GET | `/api/requests/{id}` | requester, giver, admin | Includes `history` |
+| GET | `/api/requests/{id}` | requester, giver, admin | Includes `history`. Anyone else gets 404 (not 403), so request numbers cannot be probed. |
 | POST | `/api/requests/{id}/approve` | giver | Reserves quantity |
 | POST | `/api/requests/{id}/reject` | giver | Body: `{ note? }` |
 | POST | `/api/requests/{id}/handed-over` | giver | "I have given it" |
@@ -73,16 +75,16 @@ Members get 403 and visitors 401 on `/api/admin/sehat`.
 | Method | Path | Notes |
 |---|---|---|
 | GET | `/api/admin/summary` | Counts for the dashboard |
-| GET | `/api/admin/users?search=&organisationStatus=Pending&blocked=` | Users / organisations waiting |
+| GET | `/api/admin/users?search=&organisationStatus=Pending&blocked=&page=&pageSize=` | Users / organisations waiting. Never contains passwords or tokens. |
 | POST | `/api/admin/users/{id}/verify-organisation` | |
 | POST | `/api/admin/users/{id}/reject-organisation` | Body: `{ note }` (required, shown to the organisation) |
 | POST | `/api/admin/users/{id}/block` | Body: `{ note }` (required) |
 | POST | `/api/admin/users/{id}/unblock` | |
 | POST | `/api/admin/users/{id}/reset-password` | Body: `{ newPassword }` |
 | POST | `/api/admin/resources/{id}/hide` | Body: `{ note }` (required) |
-| GET | `/api/admin/requests?status=&needsReview=true` | All requests; needsReview = Disputed + Unconfirmed |
+| GET | `/api/admin/requests?status=&needsReview=true&page=&pageSize=` | All requests; needsReview = Disputed + Unconfirmed |
 | POST | `/api/admin/requests/{id}/cancel` | Body: `{ note }` (required) |
-| POST | `/api/admin/requests/{id}/resolve` | Body: `{ itemWasReceived, note }` |
+| POST | `/api/admin/requests/{id}/resolve` | Body: `{ itemWasReceived, note }` (note required). Only for Disputed or Unconfirmed requests (409 otherwise). `true` -> Completed, `false` -> ClosedNotReceived; quantity is not given back. |
 
 ## Example: log in and ask for an item
 ```http

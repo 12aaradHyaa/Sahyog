@@ -1,4 +1,4 @@
-import { Component, inject, signal } from '@angular/core';
+import { Component, inject, input, signal } from '@angular/core';
 import { FormBuilder, ReactiveFormsModule, Validators } from '@angular/forms';
 import { Router, RouterLink } from '@angular/router';
 import { AuthService } from '../../core/auth.service';
@@ -8,6 +8,7 @@ import { ToastService } from '../../core/toast.service';
 import { TranslatePipe, TranslationService } from '../../i18n/translation.service';
 import { AddressFields, PIN_CODE_PATTERN } from '../../shared/address-fields';
 import { FieldError } from '../../shared/field-error';
+import { safeReturnUrl } from './return-url';
 
 /**
  * Create an account. A person can start giving and asking straight away;
@@ -34,6 +35,9 @@ export class Register {
   private router = inject(Router);
   private toast = inject(ToastService);
   private translation = inject(TranslationService);
+
+  /** Page to return to after joining, e.g. the item the visitor wanted to ask for (?returnUrl=). */
+  readonly returnUrl = input<string>();
 
   protected readonly form = inject(FormBuilder).group({
     accountType: ['Individual' as AccountType],
@@ -101,7 +105,9 @@ export class Register {
           ? this.translation.t('register.orgWelcome')
           : this.translation.t('register.welcome', { name: res.user.displayName });
         this.toast.success(message);
-        this.router.navigateByUrl(isOrg ? '/profile' : '/');
+        // A person can ask straight away, so they go back to the item they came from (if any).
+        // An organisation cannot act until verified, so it goes to its profile, which says so.
+        this.router.navigateByUrl(isOrg ? '/profile' : safeReturnUrl(this.returnUrl()));
       },
       error: (err) => {
         this.error.set(errorMessage(err));

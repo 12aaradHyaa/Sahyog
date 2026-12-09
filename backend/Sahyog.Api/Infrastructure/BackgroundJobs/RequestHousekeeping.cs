@@ -45,11 +45,20 @@ public class RequestHousekeeping(AppDbContext db, TimeProvider clock, ILogger<Re
     }
 }
 
-/// <summary>Runs <see cref="RequestHousekeeping"/> shortly after startup and then every hour.</summary>
+/// <summary>
+/// Runs <see cref="RequestHousekeeping"/> shortly after startup and then every hour.
+/// A BackgroundService lives as long as the app (a singleton), but AppDbContext is made for one
+/// short unit of work (scoped). So each run creates its own scope, gets a fresh RequestHousekeeping
+/// and DbContext from it, and disposes them afterwards. Using one DbContext for days would keep
+/// every loaded row in memory and is not thread-safe.
+/// Limitation: assumes one API instance; with several, each would run the job (still safe, just repeated).
+/// </summary>
 public class RequestHousekeepingWorker(IServiceScopeFactory scopes, ILogger<RequestHousekeepingWorker> logger) : BackgroundService
 {
     protected override async Task ExecuteAsync(CancellationToken stoppingToken)
     {
+        // Wait a little so startup (migrations, seeding) finishes first. stoppingToken ends the
+        // loop cleanly when the app shuts down.
         await Task.Delay(TimeSpan.FromSeconds(30), stoppingToken);
         using var timer = new PeriodicTimer(TimeSpan.FromHours(1));
         do
