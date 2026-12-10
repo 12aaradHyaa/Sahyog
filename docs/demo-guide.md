@@ -1,5 +1,7 @@
 # Sahyog demo guide (Lucknow, Uttar Pradesh)
 
+> **Public demo (Docker + Cloudflare tunnel):** use the Docker demo dataset and its accounts in `demo-data.md` (Asha, Meera, Seva Trust, three waiting organisations, four problems). The scenarios below work the same way there; the account names and request numbers in this guide belong to the local `Sahyog` database.
+
 A short, safe order for showing Sahyog to evaluators on the local app (`http://localhost:4200`, API on `localhost:5213`). Passwords are not written here: use the ones you set when you created each account.
 
 Before you start:
@@ -137,7 +139,7 @@ While pending they can log in but cannot list or ask for items and see no givers
 
 ## What to say honestly about limitations
 
-- **Not deployed yet.** The API Dockerfile is written but has never been built; Docker Compose, the frontend image and a public URL do not exist yet.
+- **Public only while the laptop runs.** The app runs in Docker on this laptop and is made public with a free Cloudflare Quick Tunnel (random `trycloudflare.com` address, new each time; steps in `deployment.md`). The Docker database is separate from the local `Sahyog` database and has its own demo dataset (`demo-data.md`).
 - **Logging out** only removes the token from this browser; tokens last 7 days and the server has no way to cancel them.
 - **Some admin tools are API-only:** password reset, hiding a listing, admin cancel.
 - **Not shown on screen at once:**

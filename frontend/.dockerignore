@@ -1,0 +1,9 @@
+# Files Docker does not copy into the frontend image (they are rebuilt inside it or not needed).
+node_modules/
+dist/
+.angular/
+coverage/
+.vscode/
+*.log
+Dockerfile
+.dockerignore

@@ -1,4 +1,10 @@
+# Files Docker does not copy into the API image.
 bin/
 obj/
 *.user
 Properties/launchSettings.json
+# Local development settings (points at .\SQLEXPRESS); the container gets its settings from environment variables.
+appsettings.Development.json
+appsettings.*.local.json
+Dockerfile
+.dockerignore

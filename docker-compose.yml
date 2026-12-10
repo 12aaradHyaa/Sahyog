@@ -1,0 +1,77 @@
+# Runs the whole of Sahyog with one command: docker compose up -d --build
+#
+#   browser --> web (nginx, port 8080 on your computer) --/api--> api (ASP.NET Core) --> db (SQL Server)
+#   internet --> Cloudflare --> tunnel (optional) --> web (port 8081, inside Docker only)
+#
+# Only "web" is published, and only on this computer (127.0.0.1), not to other devices on the Wi-Fi.
+# "api" and "db" are reachable only inside the private network Docker Compose creates for these
+# containers, using their service names as host names.
+# The public address comes from the optional "tunnel" service (Cloudflare Quick Tunnel). It only starts
+# when asked for: docker compose --profile tunnel up -d   (see docs/deployment.md)
+# Secrets come from the .env file next to this file (copy .env.example to .env and fill it in).
+# The ":?" form below stops Compose with a clear message if a required value is missing.
+
+name: sahyog
+
+services:
+  db:
+    # SQL Server 2025, free Express edition. Its data files live in the "sqldata" volume,
+    # so the database survives restarts and "docker compose down" (only "down -v" deletes it).
+    image: mcr.microsoft.com/mssql/server:2025-latest
+    environment:
+      ACCEPT_EULA: "Y"
+      MSSQL_PID: "Express"
+      MSSQL_SA_PASSWORD: ${SQL_SA_PASSWORD:?Set SQL_SA_PASSWORD in .env}
+    volumes:
+      - sqldata:/var/opt/mssql
+    # "Healthy" once SQL Server answers a simple query; the API waits for this before starting.
+    healthcheck:
+      test: ["CMD-SHELL", "/opt/mssql-tools18/bin/sqlcmd -C -S localhost -U sa -P \"$$MSSQL_SA_PASSWORD\" -Q \"SELECT 1\" -b -o /dev/null"]
+      interval: 10s
+      timeout: 5s
+      retries: 12
+      start_period: 30s
+    restart: unless-stopped
+
+  api:
+    build: ./backend/Sahyog.Api
+    environment:
+      # A double underscore in an environment variable name means ":" in .NET settings,
+      # so ConnectionStrings__Sahyog is the same setting as ConnectionStrings:Sahyog in appsettings.json.
+      ConnectionStrings__Sahyog: "Server=db,1433;Database=${SQL_DATABASE:-Sahyog};User Id=sa;Password=${SQL_SA_PASSWORD:?Set SQL_SA_PASSWORD in .env};TrustServerCertificate=True"
+      Jwt__Key: ${JWT_KEY:?Set JWT_KEY in .env}
+      Seed__AdminPhone: ${ADMIN_PHONE:?Set ADMIN_PHONE in .env}
+      Seed__AdminPassword: ${ADMIN_PASSWORD:?Set ADMIN_PASSWORD in .env}
+      # The database in the container starts empty, so the API creates the tables on startup.
+      # Migrations only add tables/columns; this never touches the local .\SQLEXPRESS database.
+      Database__ApplyMigrationsOnStartup: "true"
+    depends_on:
+      db:
+        condition: service_healthy
+    restart: unless-stopped
+
+  web:
+    build: ./frontend
+    ports:
+      # 127.0.0.1 = reachable from this computer only. Port 8081 (for the tunnel) is not published at all.
+      - "127.0.0.1:${WEB_PORT:-8080}:8080"
+    depends_on:
+      - api
+    restart: unless-stopped
+
+  tunnel:
+    # Cloudflare Quick Tunnel: gives a random public https://....trycloudflare.com address that forwards
+    # to nginx. Free, no Cloudflare account, nothing is opened on the router or firewall (the connection
+    # goes out from this computer). The address is shown by: docker compose logs tunnel
+    # It runs only with "--profile tunnel", and the site is public only while this container runs.
+    image: cloudflare/cloudflared:2026.12.0
+    command: tunnel --no-autoupdate --url http://web:8081
+    depends_on:
+      - web
+    profiles: ["tunnel"]
+    # Never restarts by itself: after a reboot the site stays private until the tunnel is started again.
+    restart: "no"
+
+volumes:
+  # Docker names it "<project>_sqldata", e.g. sahyog_sqldata.
+  sqldata:

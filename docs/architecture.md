@@ -28,17 +28,18 @@ Sahyog_hackathon/
   docs/                         requirements, architecture, database, api, testing, progress,
                                 learning-guide (how it works, viva Q&A), demo-guide (evaluator demo)
   dotnet-tools.json             pinned dotnet-ef tool (dotnet tool restore)
-  docker-compose.yml            (planned) web + api + db services
-  .env.example                  (planned) names of the environment variables, no real values
+  docker-compose.yml            web + api + db services (see deployment.md)
+  .env.example                  names of the Docker secrets, placeholder values only
   backend/
     Sahyog.slnx                 solution: API + tests
     Sahyog.Api/                 the Web API (see "Backend folders")
-      Dockerfile                builds and runs the API (written, never built yet)
+      Dockerfile                builds and runs the API
     Sahyog.Api.Tests/
       Unit/                     domain rules without a database
       Integration/              real HTTP calls against the Sahyog_Tests database
   frontend/
-    Dockerfile                  (planned) Angular build served by a web server that forwards /api
+    Dockerfile                  Angular build served by nginx, which forwards /api
+    nginx.conf                  nginx settings for the web container
     proxy.conf.json             development: forwards /api to the API
     src/app/                    the Angular app (see "Frontend")
 ```
@@ -105,7 +106,7 @@ EF Core is an ORM: we write C# classes and LINQ queries, and EF Core writes the 
 2. An **HTTP interceptor** adds `Authorization: Bearer <token>` to every call after login.
 3. The API answers with JSON; TypeScript interfaces in `core/models.ts` describe its shape.
 4. Errors come back as `{ status, title }` (or per-field `errors`); a shared error handler shows `title` to the user.
-5. The app always calls relative `/api/...` addresses. In development `ng serve` (`localhost:4200`) forwards them to the API on `localhost:5213` using `frontend/proxy.conf.json`. In the planned Docker setup both would be served from one address and `/api` forwarded to the API container (not built yet).
+5. The app always calls relative `/api/...` addresses. In development `ng serve` (`localhost:4200`) forwards them to the API on `localhost:5213` using `frontend/proxy.conf.json`. In Docker, nginx serves the app and forwards `/api` to the API container, so both come from one address.
 
 ## Feature workflows
 
@@ -247,10 +248,10 @@ Checked by `VisitorPrivacyTests` (they read the raw JSON) and, read-only, agains
 ## Known limitations and security points (need a decision)
 These are written down on purpose and **not** changed silently, because each fix changes security behaviour.
 
-**1. Forwarded headers are trusted from anyone** (`Program.cs`, `ForwardedHeadersOptions`).
-- *What it does:* `KnownIPNetworks` and `KnownProxies` are cleared, so the API believes any `X-Forwarded-For` header. This was set up for the planned Docker reverse proxy, which does not exist yet.
-- *Why it matters:* the login rate limit (100 per minute) is counted per client IP. If the API can be reached directly, a caller can send a different fake IP with each attempt and the limit never triggers. (Identity's lockout after 5 wrong passwords per account still applies.)
-- *Options:* (a) when `docker-compose.yml` is written, keep the API port private so only the web container can reach it; (b) list only the proxy's network in `KnownIPNetworks`; (c) turn on forwarded headers only through configuration in production. Getting (b) wrong behind a proxy would make every user share the proxy's IP, so all logins would share one 100-per-minute limit; test it when Docker is set up.
+**1. Forwarded headers (visitor IP for the login limit)** (`Program.cs`, `ForwardedHeadersOptions`). Resolved 2026-12-10.
+- *What it did before:* `KnownIPNetworks` and `KnownProxies` were cleared, so the API believed any `X-Forwarded-For` header.
+- *Why it matters:* the login rate limit (100 per minute) is counted per client IP. If the API could be reached directly, a caller could send a different fake IP with each attempt and the limit would never trigger. (Identity's lockout after 5 wrong passwords per account still applies.)
+- *Resolved (2026-12-10), for the Cloudflare Quick Tunnel setup:* (1) the API port is not published, so only nginx can reach the API; (2) nginx always rewrites `X-Forwarded-For`: on its tunnel-only port 8081 from Cloudflare's `CF-Connecting-IP` (which Cloudflare overwrites, so visitors cannot fake it), on the local port 8080 from the connecting address; (3) `Program.cs` now trusts the header only from private network addresses (Docker's network and this computer), option (b). Tested: one visitor faking `X-Forwarded-For` is still blocked after 100 tries, a second visitor is not. Details: `deployment.md`, "The visitor's IP address and the login limit".
 
 **2. The Admin role is read from the token** (`CurrentUser.IsAdmin`, `[Authorize(Roles = Admin)]`).
 - *What it does:* roles are copied into the token at login and trusted until it expires (7 days). Blocking is checked in the database, roles are not.
@@ -321,20 +322,13 @@ The frontend never re-implements business rules: request buttons come from the A
 
 ## Deployment (Docker)
 
-| File | Status | What it does |
-|---|---|---|
-| `backend/Sahyog.Api/Dockerfile` | Written, **never built or run** (Docker is not installed on the development machine) | Multi-stage build; runs the API on port 8080 as a non-root user. |
-| `frontend/Dockerfile` | Planned | Builds the Angular app and serves it with a small web server that also forwards `/api` to the API container. |
-| `docker-compose.yml` (repo root) | Planned | Starts `web`, `api` and `db` (SQL Server) together. |
-| `.env.example` (repo root) | Planned | Lists the environment variables (connection string, JWT key, first admin) with placeholder values. The real `.env` is never committed. |
+Built and tested locally on 2026-12-10. Full details, commands and test results: `deployment.md`.
 
-Hosting provider: waiting for the user's instructions (must be free). There is no public URL yet.
+| File | What it does |
+|---|---|
+| `backend/Sahyog.Api/Dockerfile` | Multi-stage build; runs the API on port 8080 as a non-root user. |
+| `frontend/Dockerfile` + `frontend/nginx.conf` | Builds the Angular app with Node, serves it with nginx (non-root, port 8080), forwards `/api` to the `api` container, sends `index.html` for app pages. |
+| `docker-compose.yml` (repo root) | Starts `web`, `api` and `db` (SQL Server 2025 Express) on a private network. Only `web` is published (port 8080, on 127.0.0.1 only). The database files live in the named volume `sqldata`. Optional `tunnel` service (Cloudflare Quick Tunnel, `--profile tunnel`) gives the public HTTPS address. |
+| `.env.example` (repo root) | Names of the secrets with placeholder values. The real `.env` is never committed. |
 
-Work left before deployment:
-1. Install Docker, build and run the API image; fix anything that fails.
-2. Write `frontend/Dockerfile` (Angular production build + a small web server that forwards `/api`), `docker-compose.yml` (web, api, db) and `.env.example` (placeholder values only).
-3. Decide the forwarded-headers setting (see "Known limitations and security points", item 1) and keep the API port private to the compose network.
-4. Choose a free host (the user's decision), set the real secrets there as environment variables, turn on `Database__ApplyMigrationsOnStartup` for the empty database, and check HTTPS comes from the host.
-5. Run the manual checklist in `testing.md` against the deployed site.
-
-Comments in `Program.cs` about "the web container" and the reverse proxy describe this planned setup, not something that runs today.
+Hosting: this laptop with a Cloudflare Quick Tunnel (the user's choice, 2026-12-10). Launch steps are in `deployment.md`; the tunnel has not been started yet.

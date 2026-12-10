@@ -8,7 +8,7 @@ This guide teaches how **this** project works, chapter by chapter, for someone n
 - **Why this way**: the reason for the choice (and the usual alternative).
 - **Viva**: questions a judge may ask, with short answers you can say out loud.
 
-Only things the project really uses are described. Docker and deployment are **planned, not built**; Chapter 10 says exactly what exists.
+Only things the project really uses are described. Docker is built and tested locally; public hosting is not done yet (Chapter 10).
 
 **How to study (about one chapter per sitting)**
 1. Chapter 1 and 2: what Sahyog is and how the three parts talk to each other.
@@ -29,7 +29,7 @@ Other documents go deeper on one topic: `requirements.md` (rules), `architecture
 7. Security: login, permissions and privacy
 8. Business workflows step by step
 9. Testing
-10. Docker and deployment (planned)
+10. Docker and deployment
 11. Limitations and future improvements
 12. Quick viva revision
 
@@ -51,7 +51,8 @@ Sahyog is a community resource sharing web app. People and organisations **give*
 | Part | Status |
 |---|---|
 | Angular frontend, ASP.NET Core API, SQL Server database, all features above | Built and tested (87 backend tests, 82 frontend tests) |
-| Docker images, Docker Compose, hosting, public URL | **Planned, not built** (Chapter 10) |
+| Docker images, Docker Compose | Done, tested locally (Chapter 10) |
+| Public URL | Cloudflare Quick Tunnel from the laptop, ready; public only while the tunnel runs (Chapter 10) |
 
 ---
 
@@ -133,7 +134,7 @@ Sahyog_hackathon/
       Features/                 one folder per feature: Controller + Service + Dtos
       Infrastructure/           technical plumbing: database, tokens, background job
       Common/                   small helpers used by every feature
-      Dockerfile                recipe for a Docker image of the API (never built yet)
+      Dockerfile                recipe for the Docker image of the API
     Sahyog.Api.Tests/
       Unit/                     tests of the domain rules, no database
       Integration/              tests through real HTTP calls and a test database
@@ -623,7 +624,7 @@ query.Where(r => r.IsActive && r.DistrictId == filters.DistrictId).OrderByDescen
 
 **In simple words:** a migration is a C# file describing one change to the database structure. Applied in order, they build the same database anywhere.
 
-**In Sahyog:** `Infrastructure/Data/Migrations/` (`InitialCreate`, `AddSehatArticles`), generated from `AppDbContext` with `dotnet tool run dotnet-ef migrations add <Name> ...`. Safety rule (`database.md`): generate the SQL script with `migrations script --idempotent`, check it for DROP or ALTER of existing data, and only then apply. The real `Sahyog` database is never reset; tests use `Sahyog_Tests`. Automatic migration at start-up is off by default (planned for the empty Docker database).
+**In Sahyog:** `Infrastructure/Data/Migrations/` (`InitialCreate`, `AddSehatArticles`), generated from `AppDbContext` with `dotnet tool run dotnet-ef migrations add <Name> ...`. Safety rule (`database.md`): generate the SQL script with `migrations script --idempotent`, check it for DROP or ALTER of existing data, and only then apply. The real `Sahyog` database is never reset; tests use `Sahyog_Tests`. Automatic migration at start-up is off by default; `docker-compose.yml` turns it on for the empty Docker database.
 
 **Viva**
 - *Q: What are migrations?* Versioned C# descriptions of schema changes. We review the SQL before applying and never reset the real database.
@@ -748,10 +749,10 @@ Checked by `VisitorPrivacyTests` (they read the raw JSON, also with a made-up to
 - **Rate limiting**: 100 login/register calls per minute per address (`Program.cs`), 429 after that.
 - **Cross-site scripting (XSS)**: Angular escapes all text in `{{ }}`; the app never uses `innerHTML`; Sehat articles are plain text.
 - **Secrets**: the JWT key and admin seed password are in user-secrets locally, never in `appsettings*.json` or git.
-- **CORS**: browsers may call the API from other addresses only if they are listed in `Cors:AllowedOrigins` (in development just `http://localhost:4200`; in production none, because the planned setup serves everything from one address).
+- **CORS**: browsers may call the API from other addresses only if they are listed in `Cors:AllowedOrigins` (in development just `http://localhost:4200`; in Docker none, because nginx serves the app and the API from one address).
 
 **Viva**
-- *Q: Any security point you would review?* Two, both documented in `architecture.md`: forwarded headers are trusted from anyone (fix when the Docker proxy exists), and roles are read from the token.
+- *Q: Any security point you would review?* Two, both documented in `architecture.md`: forwarded headers are trusted from anyone (safe in Docker because only nginx can reach the API; must be rechecked behind a hosting proxy), and roles are read from the token.
 
 ---
 
@@ -879,30 +880,45 @@ Latest run (2026-12-09): 87 backend and 82 frontend tests pass; the production b
 - *Q: How did you test?* Unit tests for the rules, integration tests through the real API against a separate test database, component tests with a fake API, and browser checks.
 - *Q: How do you make sure tests never wipe real data?* The factory switches to `Sahyog_Tests` and refuses any database name without `_Tests`.
 - *Q: How do you know the privacy tests work?* I broke the rule on purpose (always send contacts) and two tests failed.
-- *Q: What is not tested?* Two simultaneous actions on the same request, and anything about Docker deployment.
+- *Q: What is not tested?* Two simultaneous actions on the same request, and public hosting (Docker itself was tested locally).
 
 ---
 
-## 10. Docker and deployment (planned, not built)
+## 10. Docker and deployment
 
-**In simple words:** Docker packages an app and everything it needs into an *image* that runs the same on any machine. Docker Compose starts several containers together.
+**In simple words:** Docker packages an app and everything it needs into an *image* that runs the same on any machine. A running image is a *container*. Docker Compose starts several containers together from one file, `docker-compose.yml`.
 
-**What exists today:** `backend/Sahyog.Api/Dockerfile`, a multi-stage build (the large SDK image compiles, the small runtime image runs the API on port 8080 as a non-root user). It has **never been built**, because Docker is not installed on the development machine.
-
-**What does not exist yet:** a frontend Dockerfile, `docker-compose.yml`, `.env.example`, any hosting or public URL.
-
-**How it is meant to fit:**
+**What exists (built and tested locally on 2026-12-10):**
 ```
- Browser --> web container (built Angular app; forwards /api) --> api container (Sahyog.Api) --> db container (SQL Server)
+ Browser --> web (nginx, port 8080) --/api--> api (Sahyog.Api, port 8080) --> db (SQL Server 2025 Express)
+                                                                              |
+                                                                     volume "sqldata" (keeps the data)
 ```
-- Secrets (connection string, JWT key, first admin) come from environment variables in a `.env` file that is never committed.
-- The empty database would be created by turning on `Database__ApplyMigrationsOnStartup`.
-- The forwarded-headers setting must then trust only the web container, and the API port should stay private.
-- Hosting must be free and is the user's decision.
+- `frontend/Dockerfile`: stage 1 builds the Angular app with Node; stage 2 copies only the finished files into a small nginx image. `frontend/nginx.conf` serves them, sends `index.html` for app pages (so a refresh on `/find-help/12` works) and forwards `/api/...` to the `api` container.
+- `backend/Sahyog.Api/Dockerfile`: stage 1 builds with the .NET SDK; stage 2 runs with the smaller ASP.NET runtime as a non-root user.
+- `docker-compose.yml`: three services on a private network. Containers find each other by service name (`http://api:8080`, `Server=db,1433`). Only `web` is published, so the API and the database cannot be reached from outside.
+- Secrets (SQL password, JWT key, first admin) come from a `.env` file that is never committed; `.env.example` shows the names.
+- On start the API waits until SQL Server is healthy, applies the migrations to the empty database (`Database__ApplyMigrationsOnStartup=true`) and seeds states, districts, categories and the admin.
+
+Commands: `docker compose up -d --build` (start), `docker compose down` (stop, keeps data), `docker compose logs -f api` (API log). Full list and test results: `deployment.md`.
+
+**Going public: Cloudflare Quick Tunnel.** An optional fourth container, `tunnel` (`cloudflared`), opens an *outgoing* connection to Cloudflare and gets a random public `https://....trycloudflare.com` address. Visitors' requests come back through that connection to nginx. Free, no account, no domain, no open port on the router, HTTPS from Cloudflare. It runs only with `docker compose --profile tunnel up -d`, stops with `docker compose stop tunnel`, and never restarts by itself.
+
+**The visitor's IP and the login limit.** Login allows 100 tries per minute per visitor IP. Every request reaches the API from nginx, so: Cloudflare puts the real IP in `CF-Connecting-IP` (and overwrites any fake one); nginx copies it into `X-Forwarded-For` on its tunnel-only port 8081, or uses the connecting address on the local port 8080, and always throws away what the caller sent; the API believes `X-Forwarded-For` only from private network addresses (Docker's network, this computer).
 
 **Viva**
-- *Q: Is it deployed?* Not yet. The API Dockerfile is written but not built; Compose, the frontend image and hosting are the next step.
-- *Q: Why a multi-stage Dockerfile?* The big SDK image is only used to build; the final image contains only the runtime and our app, so it is smaller and safer.
+- *Q: Is it deployed?* It runs in Docker with one command on my laptop and is made public with a free Cloudflare Quick Tunnel while I demonstrate it. Tested end to end, including the login limit behind the tunnel.
+- *Q: Why a tunnel and not a cloud server?* SQL Server needs about 2 GB of RAM, more than free cloud tiers give. The tunnel is free, needs no account or domain, gives HTTPS, and runs exactly the setup I tested. The trade-off: the site is public only while the laptop is on.
+- *Q: Is it safe to put your laptop on the internet?* The tunnel connects outwards, so no port is opened on the router or firewall. Visitors reach only nginx; the API and database have no published port, and the local port is bound to 127.0.0.1.
+- *Q: Can someone fake their IP to get around the login limit?* No. Cloudflare overwrites `CF-Connecting-IP`, nginx rewrites `X-Forwarded-For` itself, and the API ignores that header unless it comes from Docker's private network. Tested: 105 wrong logins with a different fake `X-Forwarded-For` each time were blocked after 100.
+- *Q: Where does the demo data come from? Is it fake?* `scripts/seed-demo-data.mjs` uses the app's own API like a user: it registers the accounts, creates the listings, and takes each request through its real steps (ask, approve, give, "not received"). So the histories, quantities and rules are genuine; only the people are made up. Running it twice creates nothing new (it checks first), and it refuses to run against anything except the Docker web container.
+- *Q: You had vulnerable packages?* Yes, two denial-of-service advisories in Microsoft packages, found by `dotnet list package --vulnerable`. Fixed by moving to the 10.0.16 patch versions; one came indirectly through the JWT libraries, so the project now asks for the fixed version directly.
+- *Q: Why a multi-stage Dockerfile?* The big SDK or Node image is only used to build; the final image contains only what is needed to run, so it is smaller and has less to attack.
+- *Q: How does the frontend find the API?* It always calls `/api/...` on its own address. nginx forwards those calls to the `api` container. Same origin, so no CORS and no API address baked into the frontend.
+- *Q: Where are the secrets?* In `.env` on the machine (or the host's secret settings), passed to containers as environment variables. Not in git, not in the images. `Jwt__Key` in an environment variable overrides `Jwt:Key` in `appsettings.json` (double underscore = colon).
+- *Q: Does the data survive a restart?* Yes. SQL Server's files are in the named volume `sqldata`. `docker compose down` keeps it; only `docker compose down -v` deletes it.
+- *Q: Why SQL login (`sa`) in Docker but Windows login locally?* A Linux container has no Windows account to log in with. The password comes from `.env`, and the database port is not published.
+- *Q: What happens if the API starts before SQL Server is ready?* It does not: Compose waits for the database health check (`SELECT 1`). EF Core also retries short connection failures.
 
 ---
 
@@ -910,7 +926,7 @@ Latest run (2026-12-09): 87 backend and 82 frontend tests pass; the production b
 
 | Area | Today | Future improvement |
 |---|---|---|
-| Deployment | API Dockerfile written, never built; no Compose, frontend image or public URL | Compose, frontend Dockerfile, `.env.example`; free hosting; HTTPS from the host |
+| Deployment | Docker Compose on the laptop, public through a Cloudflare Quick Tunnel (random address, laptop must be on) | Always-on hosting with a fixed address |
 | Admin screens | Password reset, hide listing, admin cancel and all-requests list exist only in the API | Add screens (API and tests are ready) |
 | Logout / tokens | No server-side logout or revocation; 7-day tokens | Shorter tokens with refresh tokens, or a security stamp check |
 | Roles | Admin role trusted from the token | Check the role in the database on admin calls |
@@ -941,4 +957,4 @@ A good way to say it in the viva: "Version 1 focuses on a correct, private and t
 - *Q: What is optimistic concurrency?* Don't lock; detect a clash at save time with a version value and ask the user to retry. Good when clashes are rare.
 - *Q: What happens to the quantity if the admin decides "not received"?* It stays given: once handed over, items count as given.
 - *Q: Why does the giver only see the asker's phone after approving?* So givers cannot collect the numbers of everyone who asks; contact is shared only when there is an agreement.
-- *Q: What would you build next?* Docker Compose and hosting, then the missing admin screens, refresh tokens, and Hindi.
+- *Q: What would you build next?* Always-on hosting with a fixed address, then the missing admin screens, refresh tokens, and Hindi.

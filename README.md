@@ -19,14 +19,13 @@ People who want to help often don't know who needs what, and people in need don'
 - **Transparency**: full history of every request.
 - **Sahyog Sehat**: one featured article from the Sahyog team (Homemade Recipes, Health Facts & News, Inspiring Stories or Wellness Tips), shown on its own page and as a small card in the corner. Admins write, edit and publish it.
 
-## Current status (2026-12-09)
+## Current status (2026-12-10)
 | Area | Status |
 |---|---|
 | All features above, frontend + backend | Done and tested: 87 backend tests and 82 frontend tests pass, production build succeeds (about 792 kB first download); see `docs/testing.md` |
 | Admin password reset, hide listing, admin cancel, list of all requests | API and tests only, no screen |
-| API Docker image (`backend/Sahyog.Api/Dockerfile`) | Written, **never built** (Docker is not installed on the development machine) |
-| Frontend Docker image, `docker-compose.yml`, `.env.example` | **Not written yet** |
-| Public deployment / URL | **Not done** (waiting for a free hosting choice) |
+| Docker: API image, frontend image (nginx), `docker-compose.yml`, `.env.example` | Done and tested locally on 2026-12-10; see `docs/deployment.md` |
+| Public deployment / URL | Ready to launch from this laptop with a free Cloudflare Quick Tunnel (random `trycloudflare.com` address while the tunnel runs); not started yet. Steps in `docs/deployment.md` |
 | Hindi, SMS OTP, maps, photos, self-service password reset | Not implemented (future) |
 
 Known limitations and security points that need a decision: `docs/architecture.md` ("Known limitations and security points").
@@ -39,7 +38,7 @@ Known limitations and security points that need a decision: `docs/architecture.m
 | Database | SQL Server 2025 Express, Entity Framework Core 10 |
 | Auth | ASP.NET Core Identity (password hashing) + JWT |
 | Tests | xUnit (backend unit + integration), Vitest (frontend) |
-| Deployment | Not deployed. Docker: API Dockerfile written but never built; frontend Dockerfile and Docker Compose planned |
+| Deployment | Docker + Docker Compose (web = nginx, api, db = SQL Server 2025 Express), made public with a Cloudflare Quick Tunnel |
 
 ## Project structure
 ```
@@ -51,6 +50,8 @@ Sahyog_hackathon/
   frontend/                  Angular app (see docs/architecture.md)
   docs/                      requirements, architecture, database, API, testing, progress,
                              learning guide, demo guide
+  docker-compose.yml         runs web + api + db together (see docs/deployment.md)
+  .env.example               names of the Docker secrets, placeholder values only
   dotnet-tools.json          pins the EF Core command-line tool
   CLAUDE.md                  instructions for Claude Code
 ```
@@ -107,13 +108,24 @@ Inside `frontend/`:
 - Frontend tests: `npm test -- --watch=false` (Vitest; every API call is faked)
 - Production build: `npm run build` (output in `frontend/dist/frontend`)
 
+## Running with Docker
+This runs the whole app (web, API, SQL Server) in containers, with its own empty database. It does not use or change the local `.\SQLEXPRESS` database. Details, architecture and test results: [docs/deployment.md](docs/deployment.md).
+
+1. Start Docker Desktop.
+2. Create the secrets file once: `copy .env.example .env`, then fill in every value (Compose refuses to start while any is empty).
+3. Build and start: `docker compose up -d --build` (the first run downloads about 4 GB of images).
+4. Open http://localhost:8080 and log in with `ADMIN_PHONE` / `ADMIN_PASSWORD` from `.env`.
+5. Make it public: `docker compose --profile tunnel up -d`, then `docker compose logs tunnel` shows the `https://....trycloudflare.com` address. Make it private again: `docker compose stop tunnel`.
+6. Optional demo data (accounts, listings, waiting organisations, problems): `node scripts/seed-demo-data.mjs`, see [docs/demo-data.md](docs/demo-data.md).
+7. Stop with `docker compose --profile tunnel down` (data is kept in the `sahyog_sqldata` volume). `docker compose down -v` also deletes the Docker database.
+
 ## Database configuration
 | Setting | Where | Example |
 |---|---|---|
-| `ConnectionStrings:Sahyog` | `appsettings.Development.json` locally, env var `ConnectionStrings__Sahyog` in the planned Docker setup | `Server=.\SQLEXPRESS;Database=Sahyog;Trusted_Connection=True;TrustServerCertificate=True` |
-| `Jwt:Key` | user-secrets / env `Jwt__Key` | 32+ random characters |
-| `Seed:AdminPhone`, `Seed:AdminPassword` | user-secrets / env | first admin login |
-| `Database:ApplyMigrationsOnStartup` | env, planned Docker setup only (default `false`) | `true` |
+| `ConnectionStrings:Sahyog` | `appsettings.Development.json` locally, built by `docker-compose.yml` from `.env` in Docker | `Server=.\SQLEXPRESS;Database=Sahyog;Trusted_Connection=True;TrustServerCertificate=True` |
+| `Jwt:Key` | user-secrets / `JWT_KEY` in `.env` | 32+ random characters |
+| `Seed:AdminPhone`, `Seed:AdminPassword` | user-secrets / `ADMIN_PHONE`, `ADMIN_PASSWORD` in `.env` | first admin login |
+| `Database:ApplyMigrationsOnStartup` | set to `true` by `docker-compose.yml` only (default `false`) | `true` |
 
 `TrustServerCertificate=True` is needed for local SQL Server Express, which uses a self-signed certificate.
 
@@ -124,5 +136,7 @@ Inside `frontend/`:
 - [Architecture](docs/architecture.md)
 - [Database](docs/database.md)
 - [API](docs/api.md)
+- [Deployment (Docker)](docs/deployment.md)
+- [Demo data for the Docker database](docs/demo-data.md)
 - [Testing](docs/testing.md)
 - [Progress](docs/progress.md)

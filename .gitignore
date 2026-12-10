@@ -22,6 +22,8 @@ Thumbs.db
 appsettings.*.local.json
 appsettings.Production.json
 secrets.json
+# Local-only notes with passwords (for example demo-accounts.local.md)
+*.local.md
 *.pfx
 *.pem
 *.key

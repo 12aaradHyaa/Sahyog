@@ -109,21 +109,28 @@ builder.Services.AddRateLimiter(o =>
 
 // In development the Angular dev server forwards /api calls (proxy.conf.json); localhost:4200 is
 // also allowed here in case the browser calls the API directly.
-// Planned for Docker: the web container serves the app and forwards /api, so CORS will not be needed.
+// In Docker the web container (nginx) serves the app and forwards /api from the same address,
+// so no CORS origins are needed there (the list stays empty).
 var corsOrigins = config.GetSection("Cors:AllowedOrigins").Get<string[]>() ?? [];
 builder.Services.AddCors(o => o.AddDefaultPolicy(p =>
     p.WithOrigins(corsOrigins).AllowAnyHeader().AllowAnyMethod()));
 
-// For the planned Docker reverse proxy (not built yet): trust X-Forwarded-For / -Proto so the real
-// client IP is used for rate limiting.
-// NEEDS REVIEW: clearing KnownIPNetworks/KnownProxies trusts these headers from ANY caller. If the
-// API is reachable directly (not only through the proxy), a caller can fake their IP and get around
-// the login rate limit. Fix when the proxy exists: list only the proxy's network. See docs/architecture.md.
+// Who is the visitor? The login rate limit is counted per visitor IP address. In Docker every call
+// arrives from nginx, so nginx (frontend/nginx.conf) puts the real visitor IP in X-Forwarded-For.
+// The API believes that header ONLY when the call comes from a private network address: Docker's
+// internal network (where nginx is) or this computer (127.0.0.1 / ::1). A header sent from any other
+// address is ignored, so nobody on the internet can pretend to be someone else to avoid the limit.
+// ForwardLimit = 1 (the default) means only the last address in the header is used: the one nginx wrote.
 builder.Services.Configure<ForwardedHeadersOptions>(o =>
 {
     o.ForwardedHeaders = ForwardedHeaders.XForwardedFor | ForwardedHeaders.XForwardedProto;
     o.KnownIPNetworks.Clear();
     o.KnownProxies.Clear();
+    o.KnownIPNetworks.Add(System.Net.IPNetwork.Parse("10.0.0.0/8"));      // private networks,
+    o.KnownIPNetworks.Add(System.Net.IPNetwork.Parse("172.16.0.0/12"));   // including the ones
+    o.KnownIPNetworks.Add(System.Net.IPNetwork.Parse("192.168.0.0/16"));  // Docker creates
+    o.KnownIPNetworks.Add(System.Net.IPNetwork.Parse("127.0.0.0/8"));     // this computer (IPv4)
+    o.KnownProxies.Add(System.Net.IPAddress.IPv6Loopback);                // this computer (IPv6)
 });
 
 // ---------- Application services ----------
@@ -149,8 +156,8 @@ var app = builder.Build();
 await using (var scope = app.Services.CreateAsyncScope())
 {
     var db = scope.ServiceProvider.GetRequiredService<AppDbContext>();
-    // Only applies migrations automatically when explicitly enabled (meant for the planned Docker setup,
-    // whose database starts empty).
+    // Only applies migrations automatically when explicitly enabled (docker-compose.yml turns it on,
+    // because the database in the container starts empty).
     // Locally, migrations are reviewed and applied by hand (see docs/database.md).
     if (config.GetValue("Database:ApplyMigrationsOnStartup", false))
         await db.Database.MigrateAsync();
@@ -180,7 +187,7 @@ app.UseOutputCache();
 app.MapControllers();
 
 // Simple liveness check: confirms the API is running and can reach the database
-// (meant for Docker health checks once docker-compose exists).
+// (useful after "docker compose up": open http://localhost:8080/api/ping).
 app.MapGet("/api/ping", async (AppDbContext db, CancellationToken ct) =>
     Results.Ok(new { status = "ok", database = await db.Database.CanConnectAsync(ct) ? "ok" : "unreachable" }));
 

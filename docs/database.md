@@ -60,7 +60,9 @@ dotnet tool run dotnet-ef migrations script --idempotent --project backend/Sahyo
 # read migration.sql, look for DROP / ALTER COLUMN on existing data
 dotnet tool run dotnet-ef database update --project backend/Sahyog.Api
 ```
-In Docker/production the API applies migrations itself on startup (`Database__ApplyMigrationsOnStartup=true`) because that database starts empty.
+In Docker (`docker-compose.yml`) the API applies migrations itself on startup (`Database__ApplyMigrationsOnStartup=true`) because that database starts empty. Before a new migration reaches a Docker or hosted database that already holds data, review its idempotent script exactly as above; automatic migration does not replace the review.
+
+The Docker database is a separate SQL Server in the `db` container, with its files in the `sahyog_sqldata` volume. It never touches the local `.\SQLEXPRESS` `Sahyog` database. See `deployment.md`.
 
 ### Local data (not created by migrations)
 The local `Sahyog` database also holds test accounts named "Test ...", their listings and requests from browser checks, two Sahyog Sehat articles, and 7 Lucknow demo listings (#8-#14) inserted on 2026-12-09 with the user's approval after a copy-only backup. See `demo-guide.md`. None of this is in git; a new database only gets the seed data above.

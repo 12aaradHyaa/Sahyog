@@ -109,6 +109,12 @@ Run inside `frontend/`: `npm test -- --watch=false` (Vitest).
 - 2026-12-05: Frontend dev server with the API: `/api/ping` and `/api/categories` reached through the proxy; home page checked in headless Edge at desktop and narrow (phone) widths.
 - 2026-12-04: API started against local `Sahyog`; seeding created 36 states/UTs, 776 districts, 10 categories, admin. Ping, states, districts, categories, admin login and admin summary checked; wrong password -> 400; anonymous admin call -> 401.
 
+- 2026-12-10: **Docker stack** (`docker compose -p sahyog-test`, separate volume, database `Sahyog_DockerTest`, throwaway secrets; local `Sahyog` not touched; test stack and volume removed afterwards). 39/39 API checks through nginx (register, login, Give Help, Find Help with privacy rules, full request life cycle with quantity reservation, admin verify/hide/Sehat publish), data kept after `down` + `up`, migrations applied once, 24 page views at 320-1366 px without sideways scrolling, login rate limit not avoidable with a fake `X-Forwarded-For`, API and database not published. Details: `deployment.md`.
+
+- 2026-12-10: **Deployment-readiness review.** After updating the Microsoft packages to 10.0.16 (two security advisories) and the tunnel/visitor-IP changes: 87/87 backend, 82/82 frontend, build 792.86 kB, no vulnerable NuGet or npm packages, images rebuilt, 39/39 API checks through nginx, missing-secret check stops with clear messages, rate limit per real visitor on the tunnel path (fake `X-Forwarded-For` does not help, a second visitor is not blocked) and on the local path (fake `CF-Connecting-IP` ignored), error responses without details, web port not reachable from the Wi-Fi address, demo database admin and reference data correct. Details: `deployment.md`.
+
+- 2026-12-10: **Docker demo dataset** (`scripts/seed-demo-data.mjs`). On a throwaway project first: seed, 37/37 consistency checks (every account logs in with the right role and organisation status, every listing's quantity = start minus reserved/given, 8 requests with step-by-step histories by the right people and notes on problems/declines, admin overview 3 + 4, Sehat public, pending organisation refused), seed again (nothing created), admin in the real frontend approved and rejected an organisation and decided two problems (saved correctly, quantities unchanged), seed again after that (decisions left alone), container restart (unchanged); safety guards refuse the dev API, other hosts and a non-nginx server. Then on the real Docker demo database: seeded, second run created nothing, 36/36 read-only checks, 21/21 read-only UI checks (visitor Find Help, admin overview/organisations/problems, members' pages at 375 px without sideways scrolling). The local `Sahyog` database was not used.
+
 ## Manual test checklist (run before each deployment)
 1. Register an individual; register an organisation (sees "being checked").
 2. Admin verifies the organisation.
@@ -122,11 +128,11 @@ Run inside `frontend/`: `npm test -- --watch=false` (Vitest).
 ## Known issues / limitations
 - District list is hand-updated from a 2019 public dataset, not checked against the official LGD directory. A few recently created districts (for example in Assam, Gujarat, Delhi) may be missing.
 - Phone numbers are not verified (no OTP in Version 1).
-- Docker: the API image has never been built (Docker Desktop is not installed on the development machine); the frontend image and `docker-compose.yml` are not written yet. Nothing about deployment has been tested.
+- Docker: built and tested locally on 2026-12-10 (see `deployment.md`, "Test results"). The Cloudflare tunnel itself has not been started, so a request travelling through Cloudflare is not tested yet; check from a phone on mobile data after launching.
 - All planned Version 1 screens are built. Step 7's "admin resolves" was done by the user in the browser on 2026-12-08 (request #9). Checklist step 2 (admin verifies an organisation) has not been checked in a browser on the real data yet; three organisations are now waiting for it (see "Ready-made admin data" in `demo-guide.md`), it is planned live in the demo (Scenario D) and it is covered by integration and frontend tests and by the 2026-12-09 dry run on a restored copy.
 - Earlier, one full backend run had a single failure in `My_requests_shows_only_my_own_requests_with_the_actions_I_may_take` during an unusually slow run; it passed alone and in every later full run. Cause not found; most likely a slow local SQL Server at that moment.
 - Concurrency: listing quantity is protected by a rowversion, but request rows are not (see "Concurrency" in `architecture.md`). No automated test covers two simultaneous actions on the same request.
-- Security points awaiting a decision (forwarded headers, Admin role read from the token): see "Known limitations and security points" in `architecture.md`.
+- Security point awaiting a decision: Admin role read from the token (the forwarded-headers point was resolved on 2026-12-10). See "Known limitations and security points" in `architecture.md`.
 - Admin password reset, hiding a listing and admin cancel have API endpoints and tests but no screen yet.
 - The admin Organisations and Problems pages show the first 50 items (with a "Showing the first 50 of N" note); Users has "Show more".
 
